@@ -29,3 +29,5 @@ psql "$ACL_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/postgresql/001_initial_schema.
 
 - طبّق `008_exchange_payload.sql` بعد migrations 001–007 لتفعيل تبادل ACL-ENTRY مع RLS.
 - اختبارات التبادل في `packages/search/test/postgres.integration.test.mjs` تستخدم قاعدة مؤقتة فقط.
+
+- Apply `009_editorial_governance.sql` after 008 to enable tenant-isolated maker-checker review cycles, independent arbitration and immutable publication snapshots. Validate on a disposable PostgreSQL database before any shared environment.
