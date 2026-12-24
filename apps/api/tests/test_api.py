@@ -36,3 +36,17 @@ def test_tenant_owned_public_entry_is_not_exposed_globally(client):
     assert response.json()["count"] == 0
     detail = client.get("/v1/entries/acl-tenant-001")
     assert detail.status_code == 404
+
+
+def test_search_rejects_queries_that_normalize_to_empty(client):
+    for query in ("   ", "َُِ", "ـ"):
+        response = client.get("/v1/search", params={"q": query})
+        assert response.status_code == 422
+        assert response.json()["detail"] == "Search query must contain searchable characters"
+
+
+def test_search_treats_like_wildcards_as_literal_characters(client):
+    for query in ("%", "_", "ب%", "ب_"):
+        response = client.get("/v1/search", params={"q": query})
+        assert response.status_code == 200
+        assert response.json()["count"] == 0

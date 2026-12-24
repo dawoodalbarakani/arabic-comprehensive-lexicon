@@ -17,6 +17,10 @@ def normalize_arabic(value: str) -> str:
     return _DIACRITICS.sub("", value).replace(_TATWEEL, "").strip()
 
 
+def escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @router.get("/search", response_model=SearchResponse)
 def search_entries(
     q: str = Query(min_length=1, max_length=120),
@@ -24,6 +28,13 @@ def search_entries(
     db: Session = Depends(get_db),
 ):
     normalized = normalize_arabic(q)
+    if not normalized:
+        raise HTTPException(
+            status_code=422, detail="Search query must contain searchable characters"
+        )
+
+    normalized_pattern = f"%{escape_like(normalized)}%"
+    original_pattern = f"%{escape_like(q.strip())}%"
     statement = (
         select(LexicalEntry)
         .where(
@@ -31,8 +42,8 @@ def search_entries(
             LexicalEntry.visibility == "public",
             LexicalEntry.tenant_id.is_(None),
             or_(
-                LexicalEntry.normalized_lemma.ilike(f"%{normalized}%"),
-                LexicalEntry.lemma.ilike(f"%{q}%"),
+                LexicalEntry.normalized_lemma.ilike(normalized_pattern, escape="\\"),
+                LexicalEntry.lemma.ilike(original_pattern, escape="\\"),
             ),
         )
         .order_by(LexicalEntry.normalized_lemma)
