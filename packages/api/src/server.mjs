@@ -60,9 +60,10 @@ function bearerToken(req) {
 
 function errorResponse(error) {
   const status = error.statusCode ??
-    (error.code === "ACL_MEMBERSHIP_REQUIRED" ? 403 :
-      error.code === "ACL_PERMISSION_DENIED" ? 403 :
-        error.code === "ACL_ENTRY_NOT_FOUND" || error.code === "ACL_SOURCE_NOT_FOUND" ? 404 : 500);
+    (error instanceof TypeError ? 400 :
+      error.code === "ACL_MEMBERSHIP_REQUIRED" ? 403 :
+        error.code === "ACL_PERMISSION_DENIED" ? 403 :
+          error.code === "ACL_ENTRY_NOT_FOUND" || error.code === "ACL_SOURCE_NOT_FOUND" ? 404 : 500);
   return {
     status,
     body: {
