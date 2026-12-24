@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveTrustedRequestContext } from "../identity/context.mjs";
+import { resolveTrustedRequestContext } from "../src/identity/context.mjs";
 import { hasPermission, requirePermission, resolveEffectivePermissions } from "../src/authorization.mjs";
 
 const claims = { iss: "https://id.example", sub: "subject-1", aud: "acl", exp: 5000 };
