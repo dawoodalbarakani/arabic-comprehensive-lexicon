@@ -434,7 +434,7 @@ export function App({ auth, apiBaseUrl = "" }: AppProps) {
                     </Column>
                   </Grid>
                   <div className="acl-entry-actions">
-                    <Button kind="primary" disabled={busy || !auth || !sourcePublicId.trim() || !sourceTitle.trim()} onClick={() => void submitSource()}>{t.createSource}</Button>
+                    <Button kind="primary" disabled={busy || !auth || !sourcePublicId.trim() || !sourceTitle.trim() || ((rightsStatus === "open_license" || rightsStatus === "permission_granted") && !licenseName.trim())} onClick={() => void submitSource()}>{t.createSource}</Button>
                     {createdSourceId && <Tag type="green">{createdSourceId}</Tag>}
                   </div>
                   <h4>{t.createAttestation}</h4>
