@@ -15,7 +15,7 @@ function fixtureClient(){
   if(sql.includes("FROM acl.tenant t"))return {rows:[{tenant_id:"tenant-a",tenant_key:"tenant-a",principal_id:"oidc:"+issuer+"editor-1"}]};
   if(sql.includes("FROM acl.lexical_entry e JOIN acl.lemma"))return {rows:[{id:"entry-uuid",public_id:"ACL-ENTRY-ENRICH",editorial_status:"draft",version_no:1,payload}]};
   if(sql.includes("INSERT INTO acl.root"))return {rows:[{id:"root-uuid"}]};
-  if(sql.includes("SELECT id FROM acl.root"))return {rows:[{id:"root-uuid"}]};
+  if(sql.includes("SELECT id,root_type FROM acl.root"))return {rows:[{id:"root-uuid",root_type:"consonantal"}]};
   if(sql.includes("INSERT INTO acl.morphology_analysis"))return {rows:[{id:"morph-uuid"}]};
   if(sql.includes("INSERT INTO acl.pronunciation"))return {rows:[{id:"pron-uuid"}]};
   if(sql.includes("RETURNING id,public_id,status"))return {rows:[{id:"sense-uuid",public_id:values[0],status:"draft"}]};
