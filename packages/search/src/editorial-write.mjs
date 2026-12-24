@@ -45,7 +45,7 @@ function validatePatch(expectedVersion, patch) {
     if (!Array.isArray(patch.senses) || patch.senses.length > MAX_ITEMS) fail("ACL_INVALID_EDITORIAL_PATCH", "senses must be an array of at most 100 items");
     for (const [index, sense] of patch.senses.entries()) {
       object(sense, "senses[" + index + "]");
-      if (Object.keys(sense).some((key) => !["id","definition","partOfSpeech","domains"].includes(key))) fail("ACL_INVALID_EDITORIAL_PATCH", "sense contains unsupported fields");
+      if (Object.keys(sense).some((key) => !["id","definition","partOfSpeech","domains","registers","periods","regions"].includes(key))) fail("ACL_INVALID_EDITORIAL_PATCH", "sense contains unsupported fields");
       publicId(sense.id, "sense.id"); object(sense.definition, "sense.definition");
       const languages = Object.keys(sense.definition);
       if (languages.length === 0 || languages.length > 12) fail("ACL_INVALID_EDITORIAL_PATCH", "sense.definition must contain 1 to 12 languages");
@@ -54,7 +54,7 @@ function validatePatch(expectedVersion, patch) {
         boundedText(sense.definition[language], "sense.definition." + language, 10000);
       }
       if (sense.partOfSpeech !== undefined) boundedText(sense.partOfSpeech, "sense.partOfSpeech", 64);
-      if (sense.domains !== undefined && (!Array.isArray(sense.domains) || sense.domains.length > 100 || sense.domains.some((value) => typeof value !== "string" || value.trim() === "" || value.length > 128))) fail("ACL_INVALID_EDITORIAL_PATCH", "sense.domains is invalid");
+      for (const field of ["domains","registers","periods","regions"]) if (sense[field] !== undefined && (!Array.isArray(sense[field]) || sense[field].length > 100 || sense[field].some((value) => typeof value !== "string" || value.trim() === "" || value.length > 128))) fail("ACL_INVALID_EDITORIAL_PATCH", "sense." + field + " is invalid");
     }
   }
 }
