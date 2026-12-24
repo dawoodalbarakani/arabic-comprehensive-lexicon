@@ -3,12 +3,15 @@ from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
+    Column,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -26,6 +29,9 @@ class Tenant(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     slug: Mapped[str] = mapped_column(String(100), unique=True)
     name: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(
+        String(32), default="active", server_default="active", index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -102,3 +108,87 @@ class EditorialEvent(Base):
     previous_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     new_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Principal(Base):
+    __tablename__ = "principals"
+    __table_args__ = (
+        UniqueConstraint("issuer", "subject", name="uq_principals_issuer_subject"),
+        Index("ix_principals_status", "status"),
+    )
+
+    id = Column(String(1024), primary_key=True)
+    issuer = Column(String(500), nullable=False)
+    subject = Column(String(255), nullable=False)
+    status = Column(String(32), nullable=False, default="active", server_default="active")
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class TenantMembership(Base):
+    __tablename__ = "tenant_memberships"
+    __table_args__ = (
+        Index("ix_tenant_memberships_principal_id", "principal_id"),
+        Index("ix_tenant_memberships_status", "status"),
+    )
+
+    tenant_id = Column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True)
+    principal_id = Column(
+        String(1024), ForeignKey("principals.id", ondelete="CASCADE"), primary_key=True
+    )
+    status = Column(String(32), nullable=False, default="active", server_default="active")
+
+
+class RoleDefinition(Base):
+    __tablename__ = "role_definitions"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "code", name="uq_role_definitions_tenant_code"),
+        UniqueConstraint("tenant_id", "id", name="uq_role_definitions_tenant_id_id"),
+        Index("ix_role_definitions_tenant_id", "tenant_id"),
+        Index("ix_role_definitions_status", "status"),
+    )
+
+    id = Column(String(36), primary_key=True, default=new_id)
+    tenant_id = Column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
+    code = Column(String(100), nullable=False)
+    name = Column(String(200), nullable=False)
+    status = Column(String(32), nullable=False, default="active", server_default="active")
+
+
+class MembershipRole(Base):
+    __tablename__ = "membership_roles"
+    __table_args__ = (
+        Index("ix_membership_roles_principal_id", "principal_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "principal_id"],
+            ["tenant_memberships.tenant_id", "tenant_memberships.principal_id"],
+            name="fk_membership_roles_tenant_membership",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "role_id"],
+            ["role_definitions.tenant_id", "role_definitions.id"],
+            name="fk_membership_roles_tenant_role",
+            ondelete="CASCADE",
+        ),
+    )
+
+    tenant_id = Column(String(36), primary_key=True)
+    principal_id = Column(String(1024), primary_key=True)
+    role_id = Column(String(36), primary_key=True)
+
+
+class RolePermission(Base):
+    __tablename__ = "role_permissions"
+    __table_args__ = (
+        Index("ix_role_permissions_permission_code", "permission_code"),
+        ForeignKeyConstraint(
+            ["tenant_id", "role_id"],
+            ["role_definitions.tenant_id", "role_definitions.id"],
+            name="fk_role_permissions_tenant_role",
+            ondelete="CASCADE",
+        ),
+    )
+
+    tenant_id = Column(String(36), primary_key=True)
+    role_id = Column(String(36), primary_key=True)
+    permission_code = Column(String(150), primary_key=True)
