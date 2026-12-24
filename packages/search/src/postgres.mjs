@@ -20,9 +20,11 @@ function validateAccess(access) {
   if (typeof access.principalId !== "string" || access.principalId.trim() === "") {
     throw new TypeError("access.principalId must be a non-empty trusted identifier");
   }
-  return access.principalId;
+  if (typeof access.tenantId !== "string" || access.tenantId.trim() === "") {
+    throw new TypeError("access.tenantId must be a non-empty trusted tenant identifier");
+  }
+  return { principalId: access.principalId, tenantId: access.tenantId };
 }
-
 export function buildPostgresSearchQuery(query, options = {}) {
   if (typeof query !== "string" || query.trim() === "") throw new TypeError("query must be a non-empty string");
   const { principalId, tenantId } = validateAccess(options.access);
