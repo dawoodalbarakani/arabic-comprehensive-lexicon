@@ -76,6 +76,10 @@ async function handleAuthenticated(req, client, context, url) {
     const query = url.searchParams.get("q") ?? "";
     const page = Number(url.searchParams.get("page") ?? 1);
     const pageSize = Number(url.searchParams.get("pageSize") ?? 20);
+    if (!query.trim() || !Number.isInteger(page) || page < 1 ||
+        !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+      return { status: 400, body: { error: "ACL_INVALID_SEARCH_QUERY", message: "q, page or pageSize is invalid" } };
+    }
     const filters = {};
     const languageCode = url.searchParams.get("language");
     const entryType = url.searchParams.get("entryType");
