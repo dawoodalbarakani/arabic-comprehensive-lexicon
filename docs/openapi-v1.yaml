@@ -94,3 +94,94 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+
+  /v1/editorial/queue:
+    get:
+      parameters:
+        - in: header
+          name: x-acl-tenant-id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string, enum: [under_review, under_arbitration, approved, revised], default: under_review }
+      responses:
+        "200": { description: Entries awaiting editorial review }
+        "403": { description: entry.review permission required }
+  /v1/sources/{sourceId}/rights:
+    patch:
+      parameters:
+        - in: path
+          name: sourceId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rightsStatus]
+              properties:
+                rightsStatus: { type: string, enum: [public_domain, open_license, permission_granted, restricted, unknown] }
+                licenseName: { type: string }
+                rightsNote: { type: string }
+      responses:
+        "200": { description: Rights metadata updated and audited }
+        "403": { description: source.manage required }
+  /v1/sources/{sourceId}/verify:
+    post:
+      parameters:
+        - in: path
+          name: sourceId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verificationStatus]
+              properties:
+                verificationStatus: { type: string, enum: [metadata_verified, rights_reviewed] }
+      responses:
+        "200": { description: Source verification state updated }
+  /v1/attestations/{attestationId}/review:
+    post:
+      parameters:
+        - in: path
+          name: attestationId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reviewStatus]
+              properties:
+                reviewStatus: { type: string, enum: [verified, disputed, rejected] }
+      responses:
+        "200": { description: Attestation review state updated }
+  /v1/attestations/{attestationId}/senses/{senseId}:
+    post:
+      parameters:
+        - in: path
+          name: attestationId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: senseId
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                relevanceNote: { type: string }
+      responses:
+        "201": { description: Attestation linked to sense }
