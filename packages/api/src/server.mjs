@@ -185,7 +185,7 @@ async function handleAuthenticated(req, client, context, url) {
  * Create an HTTP server. The caller owns listening, TLS termination, shutdown,
  * rate limiting and production DB pool configuration.
  */
-export function createAclHttpServer({ pool, verifyToken, issuer, audience }) {
+export function createAclHttpServer({ pool, verifyToken, issuer, audience, now }) {
   if (!pool || typeof pool.connect !== "function") throw new TypeError("a PostgreSQL Pool is required");
   if (typeof verifyToken !== "function") throw new TypeError("cryptographic verifyToken is required");
   if (!issuer || !audience) throw new TypeError("issuer and audience are required");
@@ -206,7 +206,7 @@ export function createAclHttpServer({ pool, verifyToken, issuer, audience }) {
     try {
       const result = await withTenantTransaction(pool, { tenantId }, async (client) => {
         const context = await resolveTrustedRequestContext({
-          token, tenantId, verifyToken, client, issuer, audience,
+          token, tenantId, verifyToken, client, issuer, audience, ...(now ? { now } : {}),
         });
         await client.query(
           "SELECT set_config('acl.principal_id', $1, true)",
