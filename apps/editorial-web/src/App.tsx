@@ -19,7 +19,6 @@ import {
   TableRow,
   Tag,
   TextArea,
-  TextInput,
   Theme,
 } from "@carbon/react";
 import { AclApiClient, type AuthAdapter, type EntryDetail, type SearchResult } from "./api";
