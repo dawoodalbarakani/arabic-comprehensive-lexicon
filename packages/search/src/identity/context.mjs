@@ -82,4 +82,7 @@ export async function resolveTrustedRequestContext({
     authenticatedAt: now(),
   });
 }
-\nexport function isTrustedRequestContext(value) {\n  return Boolean(value && typeof value === "object" && value[TRUSTED_CONTEXT] === true);\n}\n
+
+export function isTrustedRequestContext(value) {
+  return Boolean(value && typeof value === "object" && value[TRUSTED_CONTEXT] === true);
+}
