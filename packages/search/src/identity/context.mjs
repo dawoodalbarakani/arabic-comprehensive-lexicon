@@ -24,7 +24,7 @@ function hasAudience(aud, expected) {
  * claim checks and verifies active ACL membership in PostgreSQL.
  *
  * Never pass request-body principal IDs here. token is the bearer credential
- * extracted by trusted HTTP middleware; tenantKey is a route selection, not
+ * extracted by trusted HTTP middleware; tenantId is a route selection, not
  * proof of membership.
  */
 export async function resolveTrustedRequestContext({
@@ -57,7 +57,7 @@ export async function resolveTrustedRequestContext({
   if (!hasAudience(claims.aud, audience)) invalidToken("token audience mismatch");
   if (!Number.isFinite(claims.exp) || claims.exp <= now()) invalidToken("token is expired");
   if (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf > now())) {
-    fail("token is not active yet");
+    invalidToken("token is not active yet");
   }
   if (typeof claims.sub !== "string" || claims.sub.trim() === "") invalidToken("token subject is invalid");
 
