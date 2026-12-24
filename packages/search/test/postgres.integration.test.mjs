@@ -477,7 +477,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
       [entry.id,"ACL-SRC-POSTGRES-HTTP-ENRICH"],
     );
     assert.deepEqual(sourceLinks.rows[0], { root_links: "1", etymology_links: "1", morphology_links: "1" });
-    assert.deepEqual(exportedEntry.relations[0], { type: "synonym", targetType: "sense", targetId: relationTarget.senses[0].id, direction: "outgoing", note: "اختبار علاقة دلالية", confidence: 0.75 });
+    assert.deepEqual(exportedEntry.relations[0], { type: "synonym", targetType: "sense", targetId: relationTarget.senses[0].id, direction: "outgoing", note: "اختبار علاقة دلالية", confidence: 0.75, sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] });
   } finally {
     if (api?.listening) await new Promise((resolve) => api.close(resolve));
     if (jwksServer.listening) await new Promise((resolve) => jwksServer.close(resolve));
