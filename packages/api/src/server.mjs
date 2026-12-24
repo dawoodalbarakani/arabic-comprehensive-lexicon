@@ -8,7 +8,6 @@ import { resolveTrustedRequestContext } from "../../search/src/identity/context.
 import { searchPostgres } from "../../search/src/postgres.mjs";
 import { requirePermission } from "../../search/src/authorization.mjs";
 import { exportAclEntries, importAclEntries } from "../../search/src/exchange.mjs";
-import { createOidcVerifier } from "./oidc.mjs";
 
 
 import { transitionEditorialStatus } from "../../search/src/editorial-workflow.mjs";
