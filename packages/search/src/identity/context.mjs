@@ -4,7 +4,14 @@ function fail(message) {
   throw new TypeError(message);
 }
 
-function invalidToken(message) {\n  const error = new Error(message);\n  error.code = "ACL_INVALID_TOKEN";\n  error.statusCode = 401;\n  throw error;\n}\n\nfunction hasAudience(aud, expected) {
+function invalidToken(message) {
+  const error = new Error(message);
+  error.code = "ACL_INVALID_TOKEN";
+  error.statusCode = 401;
+  throw error;
+}
+
+function hasAudience(aud, expected) {
   return Array.isArray(aud) ? aud.includes(expected) : aud === expected;
 }
 
@@ -35,7 +42,12 @@ export async function resolveTrustedRequestContext({
   if (typeof issuer !== "string" || !issuer) fail("issuer is required");
   if (typeof audience !== "string" || !audience) fail("audience is required");
 
-  let claims;\n  try {\n    claims = await verifyToken(token);\n  } catch {\n    invalidToken("token signature or issuer validation failed");\n  }
+  let claims;
+  try {
+    claims = await verifyToken(token);
+  } catch {
+    invalidToken("token signature or issuer validation failed");
+  }
   if (!claims || typeof claims !== "object" || Array.isArray(claims)) invalidToken("verified claims must be an object");
   for (const name of REQUIRED) {
     if (claims[name] === undefined || claims[name] === null || claims[name] === "") invalidToken(`token claim ${name} is required`);
