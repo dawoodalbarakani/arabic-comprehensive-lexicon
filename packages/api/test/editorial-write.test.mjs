@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { updateEditorialEntry } from "../src/editorial-write.mjs";
+import { updateEditorialEntry } from "../../search/src/editorial-write.mjs";
 import { resolveTrustedRequestContext } from "../../search/src/identity/context.mjs";
 
 const issuer = "https://identity.example.test/";
