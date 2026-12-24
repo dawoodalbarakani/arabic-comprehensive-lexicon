@@ -72,7 +72,7 @@ test("verifies membership in selected tenant before searching",async()=>{
  const server=createAclHttpServer({
   pool,issuer:ISSUER,audience:"acl-api",
   verifyToken:async(token)=>{assert.equal(token,"valid-token");return {
-   iss:ISSUER,sub:"user-1",aud:"acl-api",exp:5000,scope:"openid profile",
+   iss:ISSUER,sub:"user-1",aud:"acl-api",exp:4102444800,scope:"openid profile",
   };},
  });
  const base=await start(server);
@@ -92,7 +92,7 @@ test("rejects a principal without active tenant membership",async()=>{
  const pool=poolWithMembership(false);
  const server=createAclHttpServer({
   pool,issuer:ISSUER,audience:"acl-api",
-  verifyToken:async()=>({iss:ISSUER,sub:"user-1",aud:"acl-api",exp:5000}),
+  verifyToken:async()=>({iss:ISSUER,sub:"user-1",aud:"acl-api",exp:4102444800}),
  });
  const base=await start(server);
  try{
@@ -123,7 +123,7 @@ test("maps cryptographic token verification failure to 401",async()=>{
 test("rejects blank search and invalid pagination as client errors",async()=>{
  const pool=poolWithMembership();const server=createAclHttpServer({
   pool,issuer:ISSUER,audience:"acl-api",
-  verifyToken:async()=>({iss:ISSUER,sub:"user-1",aud:"acl-api",exp:5000}),
+  verifyToken:async()=>({iss:ISSUER,sub:"user-1",aud:"acl-api",exp:4102444800}),
  });
  const base=await start(server);
  try{
