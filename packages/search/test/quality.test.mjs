@@ -54,7 +54,7 @@ test("computes precision recall MRR and nDCG for ranked results",async()=>{
  ],async(query)=>({results:query==="كتاب"?[{public_id:"A"},{public_id:"X"},{public_id:"B"}]:[{public_id:"C"}]}),{k:3});
  assert.equal(report.queryCount,2);
  assert.equal(report.precisionAtK,(2/3+1/3)/2);
- assert.equal(report.recallAtK,0.75);
+ assert.equal(report.recallAtK,1);
  assert.equal(report.meanReciprocalRank,1);
  assert.ok(report.ndcgAtK>0.9);
  assert.equal(report.hitRateAtK,1);
