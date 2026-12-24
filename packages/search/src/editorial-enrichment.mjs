@@ -48,16 +48,17 @@ function validateEnrichment(patch) {
  });
  if(Object.hasOwn(patch,"relations")) list(patch.relations,"relations",(v,n)=>{
   object(v,n);if(!RELATIONS.has(v.relationType))invalid(n+".relationType is invalid");
-  if((typeof v.targetEntryId==="string")===(typeof v.targetSenseId==="string"))invalid(n+" must specify exactly one targetEntryId or targetSenseId");
-  for(const k of ["targetEntryId","targetSenseId","sourceSenseId"])if(v[k]!==undefined)text(v[k],n+"."+k,128);
+  if(!["entry","sense"].includes(v.targetType))invalid(n+".targetType is invalid");
+  if(!RELATIONS.has(v.type))invalid(n+".type is invalid");
+  text(v.targetId,n+".targetId",128);
   if(v.direction!==undefined&&!DIRECTIONS.has(v.direction))invalid(n+".direction is invalid");
   confidence(v.confidence,n+".confidence");if(v.note!==undefined)text(v.note,n+".note",2000);
  });
  if(Object.hasOwn(patch,"tags")) list(patch.tags,"tags",(v,n)=>{
   object(v,n);if(!TAG_VOCABULARIES.has(v.vocabulary))invalid(n+".vocabulary is invalid");text(v.code,n+".code",128);
  });
- if(Object.hasOwn(patch,"senses")) for(const [i,sense] of patch.senses.entries()) if(Object.hasOwn(sense,"domains")) {
-  list(sense.domains,"senses["+i+"].domains",(domain,n)=>text(domain,n,128));
+ if(Object.hasOwn(patch,"senses")) for(const [i,sense] of patch.senses.entries()) for(const field of ["domains","registers","periods","regions"]) if(Object.hasOwn(sense,field)) {
+  list(sense[field],"senses["+i+"]."+field,(value,n)=>text(value,n,128));
  }
 }
 
@@ -67,7 +68,7 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
  const changed=[];
  if(Object.hasOwn(patch,"roots")) {
   await client.query("DELETE FROM acl.entry_root WHERE entry_id=$1",[entry.id]);
-  payload.roots=[];
+  payload.extensions ??= {}; payload.extensions.aclEditorialEnrichment ??= {}; payload.extensions.aclEditorialEnrichment.roots=[];
   for(const root of patch.roots) {
    const language=root.languageCode??"ar", key=normalizeStrict(root.text);
    let result=await client.query(
@@ -78,7 +79,7 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
    if(!rootId)throw new Error("root upsert failed");
    await client.query("INSERT INTO acl.entry_root(entry_id,root_id,relation_type,confidence,certainty_code,editorial_note) VALUES ($1,$2,$3,$4,$5,$6)",
     [entry.id,rootId,root.relationType??"root_of",root.confidence??null,root.certainty??null,root.editorialNote??null]);
-   payload.roots.push({text:root.text,normalizedSearchKey:key,language,rootType:root.rootType??"consonantal",relationType:root.relationType??"root_of",...(root.confidence!==undefined?{confidence:root.confidence}:{}),...(root.certainty?{certainty:root.certainty}:{}),...(root.editorialNote?{editorialNote:root.editorialNote}:{})});
+   payload.extensions.aclEditorialEnrichment.roots.push({text:root.text,normalizedSearchKey:key,language,rootType:root.rootType??"consonantal",relationType:root.relationType??"root_of",...(root.confidence!==undefined?{confidence:root.confidence}:{}),...(root.certainty?{certainty:root.certainty}:{}),...(root.editorialNote?{editorialNote:root.editorialNote}:{})});
   }
   changed.push("roots");
  }
@@ -87,11 +88,11 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
   payload.morphology=[];
   for(const item of patch.morphology) {
    let rootId=null;
-   if(item.root){const root=await client.query("SELECT id FROM acl.root WHERE language_code='ar' AND search_key=$1",[normalizeStrict(item.root)]);rootId=root.rows[0]?.id??null;}
+   if(item.root){const root=await client.query("SELECT id FROM acl.root WHERE language_code='ar' AND search_key=$1",[normalizeStrict(item.root)]);rootId=root.rows[0]?.id??null;if(!rootId){const e=new Error("morphology root is not registered");e.code="ACL_INVALID_ROOT_REFERENCE";e.statusCode=422;throw e;}}
    const result=await client.query(
     "INSERT INTO acl.morphology_analysis(entry_id,analysis_type,root_id,pattern_text,features,clitics,confidence,source_note) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8) RETURNING id",
     [entry.id,item.analysisType,rootId,item.pattern??null,JSON.stringify(item.features??{}),JSON.stringify(item.clitics??[]),item.confidence??null,item.sourceNote??null]);
-   payload.morphology.push({id:result.rows[0].id,analysisType:item.analysisType,...(item.root?{root:item.root}:{}),...(item.pattern?{pattern:item.pattern}:{}),...(item.features?{features:item.features}:{}),...(item.clitics?{clitics:item.clitics}:{}),...(item.confidence!==undefined?{confidence:item.confidence}:{}),...(item.sourceNote?{sourceNote:item.sourceNote}:{})});
+   payload.morphology.push({analysisType:item.analysisType,...(item.root?{root:item.root}:{}),...(item.pattern?{pattern:item.pattern}:{}),...(item.features?{features:item.features}:{}),...(item.clitics?{clitics:item.clitics}:{}),...(item.confidence!==undefined?{confidence:item.confidence}:{})});
   }
   changed.push("morphology");
  }
@@ -104,7 +105,7 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
    const result=await client.query(
     "INSERT INTO acl.pronunciation(entry_id,form_id,system,value,variety_code,region_code,confidence) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id",
     [formId?null:entry.id,formId,item.system,item.value,item.variety??null,item.region??null,item.confidence??null]);
-   payload.pronunciations.push({id:result.rows[0].id,system:item.system,value:item.value,...(item.variety?{variety:item.variety}:{}),...(item.region?{region:item.region}:{}),...(item.formId?{formId:item.formId}:{}),...(item.confidence!==undefined?{confidence:item.confidence}:{})});
+   payload.pronunciations.push({system:item.system,value:item.value,...(item.variety?{variety:item.variety}:{}),...(item.region?{region:item.region}:{}),...(item.confidence!==undefined?{confidence:item.confidence}:{})});
   }
   changed.push("pronunciations");
  }
@@ -130,49 +131,48 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
   await client.query("DELETE FROM acl.lexical_relation WHERE source_entry_id=$1 OR source_sense_id IN (SELECT id FROM acl.sense WHERE entry_id=$1)",[entry.id]);
   payload.relations=[];
   for(const relation of patch.relations) {
-   let sourceSenseId=null;
-   if(relation.sourceSenseId){const sourceSense=await client.query("SELECT id FROM acl.sense WHERE public_id=$1 AND entry_id=$2",[relation.sourceSenseId,entry.id]);if(sourceSense.rows.length!==1){const e=new Error("source sense is not in this entry");e.code="ACL_INVALID_SENSE_REFERENCE";e.statusCode=422;throw e;}sourceSenseId=sourceSense.rows[0].id;}
-   let targetEntryId=null,targetSenseId=null,targetEntryPublicId=relation.targetEntryId??null;
-   if(relation.targetSenseId){
-    const target=await client.query("SELECT s.id AS sense_id,e.id AS entry_id,e.public_id FROM acl.sense s JOIN acl.lexical_entry e ON e.id=s.entry_id WHERE s.public_id=$1 AND e.tenant_id=$2",[relation.targetSenseId,context.tenantId]);
+   let targetEntryId=null,targetSenseId=null;
+   if(relation.targetType==="sense"){
+    const target=await client.query("SELECT s.id AS sense_id,e.id AS entry_id FROM acl.sense s JOIN acl.lexical_entry e ON e.id=s.entry_id WHERE s.public_id=$1 AND e.tenant_id=$2",[relation.targetId,context.tenantId]);
     if(target.rows.length!==1){const e=new Error("target sense is not available in this tenant");e.code="ACL_INVALID_RELATION_TARGET";e.statusCode=422;throw e;}
-    targetSenseId=target.rows[0].sense_id;targetEntryId=target.rows[0].entry_id;targetEntryPublicId=target.rows[0].public_id;
+    targetSenseId=target.rows[0].sense_id;targetEntryId=target.rows[0].entry_id;
    } else {
-    const target=await client.query("SELECT id FROM acl.lexical_entry WHERE public_id=$1 AND tenant_id=$2",[relation.targetEntryId,context.tenantId]);
+    const target=await client.query("SELECT id FROM acl.lexical_entry WHERE public_id=$1 AND tenant_id=$2",[relation.targetId,context.tenantId]);
     if(target.rows.length!==1){const e=new Error("target entry is not available in this tenant");e.code="ACL_INVALID_RELATION_TARGET";e.statusCode=422;throw e;}
     targetEntryId=target.rows[0].id;
    }
-   if(targetEntryId===entry.id&&(!sourceSenseId||!targetSenseId||sourceSenseId===targetSenseId)){const e=new Error("self relation is not allowed");e.code="ACL_INVALID_RELATION_TARGET";e.statusCode=422;throw e;}
-   const inserted=await client.query(
-    "INSERT INTO acl.lexical_relation(relation_type,source_entry_id,source_sense_id,target_entry_id,target_sense_id,direction,confidence,note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
-    [relation.relationType,sourceSenseId?null:entry.id,sourceSenseId,targetEntryId,targetSenseId,relation.direction??"outgoing",relation.confidence??null,relation.note??null]);
-   payload.relations.push({id:inserted.rows[0].id,relationType:relation.relationType,...(relation.sourceSenseId?{sourceSenseId:relation.sourceSenseId}:{}),...(targetEntryPublicId?{targetEntryId:targetEntryPublicId}:{}),...(relation.targetSenseId?{targetSenseId:relation.targetSenseId}:{}),direction:relation.direction??"outgoing",...(relation.confidence!==undefined?{confidence:relation.confidence}:{}),...(relation.note?{note:relation.note}:{})});
+   if(targetEntryId===entry.id){const e=new Error("self relation is not allowed at entry scope");e.code="ACL_INVALID_RELATION_TARGET";e.statusCode=422;throw e;}
+   await client.query("INSERT INTO acl.lexical_relation(relation_type,source_entry_id,target_entry_id,target_sense_id,direction,confidence,note) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+    [relation.type,entry.id,targetEntryId,targetSenseId,relation.direction??"outgoing",relation.confidence??null,relation.note??null]);
+   payload.relations.push({...relation});
   }
   changed.push("relations");
  }
  if(Object.hasOwn(patch,"tags")) {
   await client.query("DELETE FROM acl.entry_tag WHERE entry_id=$1",[entry.id]);
-  payload.tags=[];
+  payload.extensions ??= {}; payload.extensions.aclEditorialEnrichment ??= {}; payload.extensions.aclEditorialEnrichment.tags=[];
   for(const tag of patch.tags) {
    const inserted=await client.query("INSERT INTO acl.entry_tag(entry_id,tag_id) SELECT $1,id FROM acl.tag WHERE vocabulary=$2 AND code=$3 RETURNING tag_id",[entry.id,tag.vocabulary,tag.code]);
    if(inserted.rows.length!==1){const e=new Error("tag does not exist in the controlled vocabulary");e.code="ACL_INVALID_TAG_REFERENCE";e.statusCode=422;throw e;}
-   payload.tags.push({vocabulary:tag.vocabulary,code:tag.code});
+   payload.extensions.aclEditorialEnrichment.tags.push({vocabulary:tag.vocabulary,code:tag.code});
   }
   changed.push("tags");
  }
  if(Object.hasOwn(patch,"senses")) {
-  for(const sense of patch.senses) if(Object.hasOwn(sense,"domains")) {
+  const vocabFields={domains:"domain",registers:"register",periods:"period",regions:"region"};
+  let changedSenseTags=false;
+  for(const sense of patch.senses) for(const [field,vocabulary] of Object.entries(vocabFields)) if(Object.hasOwn(sense,field)) {
    const row=await client.query("SELECT id FROM acl.sense WHERE public_id=$1 AND entry_id=$2",[sense.id,entry.id]);
    if(row.rows.length!==1){const e=new Error("sense is not in this entry");e.code="ACL_INVALID_SENSE_REFERENCE";e.statusCode=422;throw e;}
-   await client.query("DELETE FROM acl.sense_tag WHERE sense_id=$1",[row.rows[0].id]);
-   for(const code of sense.domains) {
-    const inserted=await client.query("INSERT INTO acl.sense_tag(sense_id,tag_id) SELECT $1,id FROM acl.tag WHERE vocabulary='domain' AND code=$2 RETURNING tag_id",[row.rows[0].id,code]);
-    if(inserted.rows.length!==1){const e=new Error("domain tag does not exist in the controlled vocabulary");e.code="ACL_INVALID_TAG_REFERENCE";e.statusCode=422;throw e;}
+   if(!changedSenseTags){await client.query("DELETE FROM acl.sense_tag WHERE sense_id IN (SELECT id FROM acl.sense WHERE entry_id=$1)",[entry.id]);changedSenseTags=true;}
+   for(const code of sense[field]) {
+    const inserted=await client.query("INSERT INTO acl.sense_tag(sense_id,tag_id) SELECT $1,id FROM acl.tag WHERE vocabulary=$2 AND code=$3 RETURNING tag_id",[row.rows[0].id,vocabulary,code]);
+    if(inserted.rows.length!==1){const e=new Error("tag does not exist in the controlled vocabulary");e.code="ACL_INVALID_TAG_REFERENCE";e.statusCode=422;throw e;}
    }
    const inPayload=payload.senses?.find((item)=>item.id===sense.id);
-   if(inPayload)inPayload.domains=[...sense.domains];
+   if(inPayload)inPayload[field]=[...sense[field]];
   }
-  if(patch.senses.some((sense)=>Object.hasOwn(sense,"domains")))changed.push("senseDomains");
+  if(changedSenseTags)changed.push("senseTags");
  }
  return changed;
 }
