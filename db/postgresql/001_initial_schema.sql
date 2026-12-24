@@ -196,7 +196,7 @@ END;
 $acl$;
 
 CREATE CONSTRAINT TRIGGER lexical_entry_published_sense_ck
-AFTER INSERT OR UPDATE OF editorial_status ON acl.lexical_entry
+AFTER INSERT OR UPDATE ON acl.lexical_entry
 DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION acl.assert_published_entry_has_sense();
 
