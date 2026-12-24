@@ -374,8 +374,87 @@ export function App({ auth, apiBaseUrl = "" }: AppProps) {
               )}
               <div className="acl-entry-detail">
                 <Layer>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
+                    <h3>{t.queue}</h3>
+                    <Button kind="secondary" size="sm" disabled={busy || !auth} onClick={() => void loadReviewQueue()}>{t.loadQueue}</Button>
+                  </div>
+                  {reviewQueue.length > 0 && (
+                    <Table size="lg" aria-label={t.queue}>
+                      <TableHead><TableRow>
+                        <TableHeader>{t.lemma}</TableHeader>
+                        <TableHeader>{t.status}</TableHeader>
+                        <TableHeader>{t.version}</TableHeader>
+                        <TableHeader />
+                      </TableRow></TableHead>
+                      <TableBody>{reviewQueue.map((item) => (
+                        <TableRow key={item.public_id}>
+                          <TableCell>{item.lemma}</TableCell>
+                          <TableCell>{item.editorial_status}</TableCell>
+                          <TableCell>{item.version_no}</TableCell>
+                          <TableCell><Button kind="ghost" size="sm" onClick={() => void openEntry(item.public_id)}>{item.public_id}</Button></TableCell>
+                        </TableRow>
+                      ))}</TableBody>
+                    </Table>
+                  )}
+                </Layer>
+              </div>
+              <div className="acl-entry-detail">
+                <Layer>
                   <h3>{t.sourcePanel}</h3>
                   <p>{t.sourceHint}</p>
+                  <Grid>
+                    <Column sm={4} md={4} lg={4}>
+                      <TextInput id="acl-source-public-id" labelText={t.sourcePublicId} value={sourcePublicId} onChange={(event) => setSourcePublicId(event.currentTarget.value)} />
+                    </Column>
+                    <Column sm={4} md={4} lg={4}>
+                      <TextInput id="acl-source-title" labelText={t.sourceTitle} value={sourceTitle} onChange={(event) => setSourceTitle(event.currentTarget.value)} />
+                    </Column>
+                    <Column sm={4} md={4} lg={4}>
+                      <Select id="acl-source-type" labelText={t.sourceType} value={sourceType} onChange={(event) => setSourceType(event.currentTarget.value)}>
+                        <SelectItem value="book" text="Book" />
+                        <SelectItem value="journal" text="Journal" />
+                        <SelectItem value="corpus" text="Corpus" />
+                        <SelectItem value="website" text="Website" />
+                        <SelectItem value="manuscript" text="Manuscript" />
+                        <SelectItem value="archive" text="Archive" />
+                        <SelectItem value="other" text="Other" />
+                      </Select>
+                    </Column>
+                    <Column sm={4} md={4} lg={4}>
+                      <Select id="acl-rights-status" labelText={t.rightsStatus} value={rightsStatus} onChange={(event) => setRightsStatus(event.currentTarget.value)}>
+                        <SelectItem value="unknown" text="Unknown" />
+                        <SelectItem value="public_domain" text="Public domain" />
+                        <SelectItem value="open_license" text="Open license" />
+                        <SelectItem value="permission_granted" text="Permission granted" />
+                        <SelectItem value="restricted" text="Restricted" />
+                      </Select>
+                    </Column>
+                    <Column sm={4} md={4} lg={4}>
+                      <TextInput id="acl-license-name" labelText={t.licenseName} value={licenseName} onChange={(event) => setLicenseName(event.currentTarget.value)} />
+                    </Column>
+                  </Grid>
+                  <div className="acl-entry-actions">
+                    <Button kind="primary" disabled={busy || !auth || !sourcePublicId.trim() || !sourceTitle.trim()} onClick={() => void submitSource()}>{t.createSource}</Button>
+                    {createdSourceId && <Tag type="green">{createdSourceId}</Tag>}
+                  </div>
+                  <h4>{t.createAttestation}</h4>
+                  <Grid>
+                    <Column sm={4} md={4} lg={4}>
+                      <TextInput id="acl-attestation-public-id" labelText={t.attestationPublicId} value={attestationPublicId} onChange={(event) => setAttestationPublicId(event.currentTarget.value)} />
+                    </Column>
+                    <Column sm={4} md={4} lg={4}>
+                      <TextInput id="acl-attestation-source-id" labelText={t.attestationSourceId} value={attestationSourceId} onChange={(event) => setAttestationSourceId(event.currentTarget.value)} />
+                    </Column>
+                    <Column sm={4} md={4} lg={4}>
+                      <TextInput id="acl-attestation-locator" labelText={t.locator} value={attestationLocator} onChange={(event) => setAttestationLocator(event.currentTarget.value)} />
+                    </Column>
+                    <Column sm={4} md={8} lg={8}>
+                      <TextArea id="acl-attestation-text" labelText={t.attestationText} value={attestationText} onChange={(event) => setAttestationText(event.currentTarget.value)} rows={3} />
+                    </Column>
+                  </Grid>
+                  <div className="acl-entry-actions">
+                    <Button kind="secondary" disabled={busy || !auth || !attestationPublicId.trim() || !attestationSourceId.trim() || !attestationText.trim() || !attestationLocator.trim()} onClick={() => void submitAttestation()}>{t.createAttestation}</Button>
+                  </div>
                 </Layer>
               </div>
             </Column>
