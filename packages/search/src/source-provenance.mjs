@@ -102,7 +102,8 @@ export async function createAttestation(client, context, input) {
   if ([...originalText].length > MAX_EXCERPT_CODEPOINTS) {
     throw new RangeError(`attestation excerpts are limited to ${MAX_EXCERPT_CODEPOINTS} Unicode code points`);
   }
-  const locator = requiredText(input.locator, "locator", 500);\n  const quotationContext = input.quotationContext == null ? null : requiredText(input.quotationContext, "quotationContext", 1000);
+  const locator = requiredText(input.locator, "locator", 500);
+  const quotationContext = input.quotationContext == null ? null : requiredText(input.quotationContext, "quotationContext", 1000);
   const source = await client.query(
     "SELECT id FROM acl.source WHERE id=$1 AND tenant_id=$2",
     [input.sourceId, context.tenantId],
