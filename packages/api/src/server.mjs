@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { createPostgresExchangeAdapter } from "./postgres-exchange.mjs";
+import { createOidcVerifier } from "./oidc.mjs";
 import { URL } from "node:url";
 import { withTenantTransaction } from "../../search/src/identity/tenant-transaction.mjs";
 import { resolveTrustedRequestContext } from "../../search/src/identity/context.mjs";
@@ -292,10 +294,15 @@ async function handleAuthenticated(req, client, context, url, exchangeAdapter) {
  * Create an HTTP server. The caller owns listening, TLS termination, shutdown,
  * rate limiting and production DB pool configuration.
  */
-export function createAclHttpServer({ pool, verifyToken, issuer, audience, now, exchangeAdapter }) {
+export function createAclHttpServer({ pool, verifyToken, oidc, issuer, audience, now, exchangeAdapter = createPostgresExchangeAdapter() }) {
   if (!pool || typeof pool.connect !== "function") throw new TypeError("a PostgreSQL Pool is required");
-  if (typeof verifyToken !== "function") throw new TypeError("cryptographic verifyToken is required");
   if (!issuer || !audience) throw new TypeError("issuer and audience are required");
+  const tokenVerifier = typeof verifyToken === "function"
+    ? verifyToken
+    : oidc ? createOidcVerifier({ ...oidc, issuer, audience }) : null;
+  if (typeof tokenVerifier !== "function") {
+    throw new TypeError("provide a cryptographic verifyToken or OIDC JWKS configuration");
+  }
 
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://acl.local");
@@ -313,7 +320,7 @@ export function createAclHttpServer({ pool, verifyToken, issuer, audience, now, 
     try {
       const result = await withTenantTransaction(pool, { tenantId }, async (client) => {
         const context = await resolveTrustedRequestContext({
-          token, tenantId, verifyToken, client, issuer, audience, ...(now ? { now } : {}),
+          token, tenantId, verifyToken: tokenVerifier, client, issuer, audience, ...(now ? { now } : {}),
         });
         await client.query(
           "SELECT set_config('acl.principal_id', $1, true)",
