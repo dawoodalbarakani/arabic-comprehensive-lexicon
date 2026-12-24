@@ -20,6 +20,13 @@ function json(res, status, value) {
 }
 
 async function readJson(req) {
+  const contentType = req.headers["content-type"] ?? "";
+  if (!contentType.toLowerCase().startsWith("application/json")) {
+    const error = new Error("application/json content type required");
+    error.statusCode = 415;
+    error.code = "ACL_CONTENT_TYPE_UNSUPPORTED";
+    throw error;
+  }
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
