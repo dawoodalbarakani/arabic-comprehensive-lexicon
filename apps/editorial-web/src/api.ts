@@ -31,6 +31,23 @@ export interface EntryDetail {
   }>;
 }
 
+export interface ReviewQueueItem {
+  public_id: string;
+  entry_type: string;
+  editorial_status: string;
+  version_no: number;
+  updated_at: string;
+  lemma: string | null;
+}
+
+export interface CreatedRecord {
+  id: string;
+  public_id: string;
+  title?: string;
+  rights_status?: string;
+  review_status?: string;
+}
+
 export class AclApiClient {
   constructor(
     private readonly baseUrl: string,
@@ -46,10 +63,7 @@ export class AclApiClient {
     headers.set("authorization", `Bearer ${token}`);
     headers.set("x-acl-tenant-id", tenantId);
     if (init.body) headers.set("content-type", "application/json");
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      ...init,
-      headers,
-    });
+    const response = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
     const payload = await response.json();
     if (!response.ok) {
       throw new Error(payload.message ?? payload.error ?? `HTTP ${response.status}`);
@@ -70,28 +84,21 @@ export class AclApiClient {
   }
 
   createSource(input: {
-    publicId: string; sourceType: string; title: string;
-    rightsStatus: string; licenseName?: string;
+    publicId: string;
+    sourceType: string;
+    title: string;
+    rightsStatus: string;
+    licenseName?: string;
   }): Promise<CreatedRecord> {
     return this.request("/v1/sources", { method: "POST", body: JSON.stringify(input) });
   }
 
   createAttestation(input: {
-    publicId: string; sourceId: string; originalText: string; locator: string;
+    publicId: string;
+    sourceId: string;
+    originalText: string;
+    locator: string;
   }): Promise<CreatedRecord> {
-    return this.request("/v1/attestations", { method: "POST", body: JSON.stringify(input) });
-  }
-
-
-  getReviewQueue(status = "under_review"): Promise<{ status: string; entries: ReviewQueueItem[] }> {
-    return this.request("/v1/editorial/queue?status=" + encodeURIComponent(status));
-  }
-
-  createSource(input: { publicId: string; sourceType: string; title: string; rightsStatus: string; licenseName?: string }): Promise<CreatedRecord> {
-    return this.request("/v1/sources", { method: "POST", body: JSON.stringify(input) });
-  }
-
-  createAttestation(input: { publicId: string; sourceId: string; originalText: string; locator: string }): Promise<CreatedRecord> {
     return this.request("/v1/attestations", { method: "POST", body: JSON.stringify(input) });
   }
 
@@ -101,39 +108,4 @@ export class AclApiClient {
       body: JSON.stringify({ toStatus, expectedVersion, note }),
     });
   }
-}
-
-export interface ReviewQueueItem {
-  public_id: string;
-  entry_type: string;
-  editorial_status: string;
-  version_no: number;
-  updated_at: string;
-  lemma: string | null;
-}
-
-export interface CreatedRecord {
-  id: string;
-  public_id: string;
-  title?: string;
-  rights_status?: string;
-  review_status?: string;
-}
-
-
-export interface ReviewQueueItem {
-  public_id: string;
-  entry_type: string;
-  editorial_status: string;
-  version_no: number;
-  updated_at: string;
-  lemma: string | null;
-}
-
-export interface CreatedRecord {
-  id: string;
-  public_id: string;
-  title?: string;
-  rights_status?: string;
-  review_status?: string;
 }
