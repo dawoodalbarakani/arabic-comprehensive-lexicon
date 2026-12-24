@@ -133,6 +133,36 @@ CREATE POLICY entry_access_grant_tenant_isolation ON acl.entry_access_grant
   USING (EXISTS (SELECT 1 FROM acl.lexical_entry e WHERE e.id=entry_access_grant.entry_id AND e.tenant_id=acl.current_tenant_id()))
   WITH CHECK (EXISTS (SELECT 1 FROM acl.lexical_entry e WHERE e.id=entry_access_grant.entry_id AND e.tenant_id=acl.current_tenant_id()));
 
+
+-- Pronunciation can belong to either a lexical entry or one of its forms.
+ALTER TABLE acl.pronunciation ENABLE ROW LEVEL SECURITY;
+ALTER TABLE acl.pronunciation FORCE ROW LEVEL SECURITY;
+CREATE POLICY pronunciation_tenant_isolation ON acl.pronunciation
+  USING (
+    (entry_id IS NOT NULL AND EXISTS (SELECT 1 FROM acl.lexical_entry e WHERE e.id=pronunciation.entry_id AND e.tenant_id=acl.current_tenant_id()))
+    OR
+    (form_id IS NOT NULL AND EXISTS (SELECT 1 FROM acl.lexical_form f JOIN acl.lexical_entry e ON e.id=f.entry_id WHERE f.id=pronunciation.form_id AND e.tenant_id=acl.current_tenant_id()))
+  )
+  WITH CHECK (
+    (entry_id IS NOT NULL AND EXISTS (SELECT 1 FROM acl.lexical_entry e WHERE e.id=pronunciation.entry_id AND e.tenant_id=acl.current_tenant_id()))
+    OR
+    (form_id IS NOT NULL AND EXISTS (SELECT 1 FROM acl.lexical_form f JOIN acl.lexical_entry e ON e.id=f.entry_id WHERE f.id=pronunciation.form_id AND e.tenant_id=acl.current_tenant_id()))
+  );
+
+-- Entry-source association is tenant-owned at both endpoints.
+ALTER TABLE acl.entry_source ENABLE ROW LEVEL SECURITY;
+ALTER TABLE acl.entry_source FORCE ROW LEVEL SECURITY;
+CREATE POLICY entry_source_source_tenant_isolation ON acl.entry_source
+  AS RESTRICTIVE
+  USING (
+    EXISTS (SELECT 1 FROM acl.lexical_entry e WHERE e.id=entry_source.entry_id AND e.tenant_id=acl.current_tenant_id())
+    AND EXISTS (SELECT 1 FROM acl.source s WHERE s.id=entry_source.source_id AND s.tenant_id=acl.current_tenant_id())
+  )
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM acl.lexical_entry e WHERE e.id=entry_source.entry_id AND e.tenant_id=acl.current_tenant_id())
+    AND EXISTS (SELECT 1 FROM acl.source s WHERE s.id=entry_source.source_id AND s.tenant_id=acl.current_tenant_id())
+  );
+
 -- Tenant-scoped RBAC tables.
 ALTER TABLE acl.tenant_membership ENABLE ROW LEVEL SECURITY;
 ALTER TABLE acl.tenant_membership FORCE ROW LEVEL SECURITY;
