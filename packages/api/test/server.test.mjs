@@ -31,7 +31,7 @@ async function stop(server){await new Promise((resolve,reject)=>server.close((e)
 
 test("health endpoint does not require identity or database",async()=>{
  const pool=poolWithMembership();const server=createAclHttpServer({
-  pool,issuer:ISSUER,audience:"acl-api",verifyToken:async()=>{throw new Error("must not verify");},
+  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,verifyToken:async()=>{throw new Error("must not verify");},
  });
  const base=await start(server);
  try{
@@ -44,7 +44,7 @@ test("health endpoint does not require identity or database",async()=>{
 
 test("rejects missing bearer token before opening a database transaction",async()=>{
  const pool=poolWithMembership();const server=createAclHttpServer({
-  pool,issuer:ISSUER,audience:"acl-api",verifyToken:async()=>({}),
+  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,verifyToken:async()=>({}),
  });
  const base=await start(server);
  try{
@@ -57,7 +57,7 @@ test("rejects missing bearer token before opening a database transaction",async(
 
 test("requires tenant selection header",async()=>{
  const pool=poolWithMembership();const server=createAclHttpServer({
-  pool,issuer:ISSUER,audience:"acl-api",verifyToken:async()=>({}),
+  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,verifyToken:async()=>({}),
  });
  const base=await start(server);
  try{
@@ -70,7 +70,7 @@ test("requires tenant selection header",async()=>{
 test("verifies membership in selected tenant before searching",async()=>{
  const pool=poolWithMembership(true);
  const server=createAclHttpServer({
-  pool,issuer:ISSUER,audience:"acl-api",
+  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,
   verifyToken:async(token)=>{assert.equal(token,"valid-token");return {
    iss:ISSUER,sub:"user-1",aud:"acl-api",exp:4102444800,scope:"openid profile",
   };},
@@ -91,7 +91,7 @@ test("verifies membership in selected tenant before searching",async()=>{
 test("rejects a principal without active tenant membership",async()=>{
  const pool=poolWithMembership(false);
  const server=createAclHttpServer({
-  pool,issuer:ISSUER,audience:"acl-api",
+  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,
   verifyToken:async()=>({iss:ISSUER,sub:"user-1",aud:"acl-api",exp:4102444800}),
  });
  const base=await start(server);
@@ -107,7 +107,7 @@ test("rejects a principal without active tenant membership",async()=>{
 
 test("maps cryptographic token verification failure to 401",async()=>{
  const pool=poolWithMembership();const server=createAclHttpServer({
-  pool,issuer:ISSUER,audience:"acl-api",verifyToken:async()=>{throw new Error("invalid signature");},
+  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,verifyToken:async()=>{throw new Error("invalid signature");},
  });
  const base=await start(server);
  try{
@@ -122,7 +122,7 @@ test("maps cryptographic token verification failure to 401",async()=>{
 
 test("rejects blank search and invalid pagination as client errors",async()=>{
  const pool=poolWithMembership();const server=createAclHttpServer({
-  pool,issuer:ISSUER,audience:"acl-api",
+  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,
   verifyToken:async()=>({iss:ISSUER,sub:"user-1",aud:"acl-api",exp:4102444800}),
  });
  const base=await start(server);
