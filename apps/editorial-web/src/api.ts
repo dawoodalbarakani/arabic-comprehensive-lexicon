@@ -65,6 +65,23 @@ export class AclApiClient {
     return this.request(`/v1/entries/${encodeURIComponent(publicId)}`);
   }
 
+  getReviewQueue(status = "under_review"): Promise<{ status: string; entries: ReviewQueueItem[] }> {
+    return this.request(`/v1/editorial/queue?status=${encodeURIComponent(status)}`);
+  }
+
+  createSource(input: {
+    publicId: string; sourceType: string; title: string;
+    rightsStatus: string; licenseName?: string;
+  }): Promise<CreatedRecord> {
+    return this.request("/v1/sources", { method: "POST", body: JSON.stringify(input) });
+  }
+
+  createAttestation(input: {
+    publicId: string; sourceId: string; originalText: string; locator: string;
+  }): Promise<CreatedRecord> {
+    return this.request("/v1/attestations", { method: "POST", body: JSON.stringify(input) });
+  }
+
   transition(publicId: string, toStatus: string, expectedVersion: number, note?: string) {
     return this.request(`/v1/entries/${encodeURIComponent(publicId)}/transitions`, {
       method: "POST",
@@ -72,3 +89,21 @@ export class AclApiClient {
     });
   }
 }
+
+export interface ReviewQueueItem {
+  public_id: string;
+  entry_type: string;
+  editorial_status: string;
+  version_no: number;
+  updated_at: string;
+  lemma: string | null;
+}
+
+export interface CreatedRecord {
+  id: string;
+  public_id: string;
+  title?: string;
+  rights_status?: string;
+  review_status?: string;
+}
+
