@@ -8,7 +8,7 @@ const migrationPaths = [
   "../../../db/postgresql/001_initial_schema.sql",
   "../../../db/postgresql/002_search_indexes.sql",
   "../../../db/postgresql/003_search_security.sql",
-  "../../../db/postgresql/004_identity_tenancy.sql",
+  "../../../db/postgresql/004_identity_tenancy.sql",\n  "../../../db/postgresql/005_rls.sql",
 ];
 
 test("PostgreSQL search enforces visibility and per-principal grants before count/page", {
@@ -112,6 +112,39 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
       access: { principalId: "editor-c", tenantId: tenantBForIsolation.rows[0].id },
     });
     assert.deepEqual(tenantBSearch.results.map((row) => row.public_id), ["ACL-TENANT-B-1"]);
+
+    await client.query(`
+      DO $
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='acl_rls_test') THEN
+          CREATE ROLE acl_rls_test NOLOGIN;
+        END IF;
+      END $;
+    `);
+    await client.query("GRANT USAGE ON SCHEMA acl TO acl_rls_test");
+    await client.query("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA acl TO acl_rls_test");
+
+    await client.query("BEGIN");
+    await client.query(
+      "SELECT set_config('acl.tenant_id', $1, true), set_config('acl.principal_id', 'rls-test-user', true)",
+      [defaultTenantIdForSearch],
+    );
+    await client.query("SET LOCAL ROLE acl_rls_test");
+    const visibleTenantRows = await client.query("SELECT public_id FROM acl.lexical_entry ORDER BY public_id");
+    assert.ok(visibleTenantRows.rows.every((row) => row.public_id !== "ACL-TENANT-B-1"));
+    assert.ok(visibleTenantRows.rows.some((row) => row.public_id === "ACL-SEC-IT-3"));
+    const hiddenUpdate = await client.query(
+      "UPDATE acl.lexical_entry SET editorial_status='draft' WHERE public_id='ACL-TENANT-B-1'",
+    );
+    assert.equal(hiddenUpdate.rowCount, 0);
+    await assert.rejects(
+      client.query(
+        "INSERT INTO acl.lexical_entry(public_id, entry_type, editorial_status, tenant_id) VALUES ('ACL-RLS-CROSS-TENANT','word','draft',$1)",
+        [tenantBForIsolation.rows[0].id],
+      ),
+      (error) => error.code === "42501",
+    );
+    await client.query("ROLLBACK");
 
     await client.query("INSERT INTO acl.principal(id) VALUES ('acl-identity-test-user')");
     await client.query(
