@@ -33,7 +33,8 @@ function validateEnrichment(patch) {
   if(v.features!==undefined)object(v.features,n+".features");
   if(v.clitics!==undefined&&(!Array.isArray(v.clitics)||v.clitics.some(x=>typeof x!=="string")))invalid(n+".clitics must be an array of strings");
   if(v.sourceIds!==undefined){if(!Array.isArray(v.sourceIds)||v.sourceIds.length>100)invalid(n+".sourceIds must be an array");for(const id of v.sourceIds)text(id,n+".sourceIds[]",160);}
-  confidence(v.confidence,n+".confidence");if(v.sourceNote!==undefined)text(v.sourceNote,n+".sourceNote",2000);
+  if(v.features!==undefined&&Object.values(v.features).some(x=>x!==null&&!["string","number","boolean"].includes(typeof x)))invalid(n+".features values must be scalar");
+  confidence(v.confidence,n+".confidence");
  });
  if(Object.hasOwn(patch,"pronunciations")) list(patch.pronunciations,"pronunciations",(v,n)=>{
   object(v,n);if(Object.keys(v).some(k=>!["system","value","variety","region","formId","confidence","sourceIds"].includes(k)))invalid(n+" contains unsupported fields");if(!PRONUNCIATION_SYSTEMS.has(v.system))invalid(n+".system is invalid");
@@ -42,11 +43,10 @@ function validateEnrichment(patch) {
   if(v.sourceIds!==undefined){if(!Array.isArray(v.sourceIds)||v.sourceIds.length>100)invalid(n+".sourceIds must be an array");for(const id of v.sourceIds)text(id,n+".sourceIds[]",160);}
  });
  if(Object.hasOwn(patch,"etymologies")) list(patch.etymologies,"etymologies",(v,n)=>{
-  object(v,n);if(Object.keys(v).some(k=>!["classification","certainty","explanation","sourceLanguage","sourceForm","sourceIds","competingHypotheses","isPreferred"].includes(k)))invalid(n+" contains unsupported fields");if(!ETYMOLOGY_TYPES.has(v.classification))invalid(n+".classification is invalid");
+  object(v,n);if(Object.keys(v).some(k=>!["classification","certainty","explanation","sourceLanguage","sourceForm","sourceIds","competingHypotheses"].includes(k)))invalid(n+" contains unsupported fields");if(!ETYMOLOGY_TYPES.has(v.classification))invalid(n+".classification is invalid");
   if(!CERTAINTY.has(v.certainty))invalid(n+".certainty is invalid");
   for(const k of ["explanation","sourceLanguage","sourceForm"])if(v[k]!==undefined&&v[k]!==null)text(v[k],n+"."+k,4000);
   if(v.sourceIds!==undefined){if(!Array.isArray(v.sourceIds)||v.sourceIds.length>100)invalid(n+".sourceIds must be an array");for(const id of v.sourceIds)text(id,n+".sourceIds[]",160);}
-  if(v.isPreferred!==undefined&&typeof v.isPreferred!=="boolean")invalid(n+".isPreferred must be boolean");
   if(v.competingHypotheses!==undefined&&(!Array.isArray(v.competingHypotheses)||v.competingHypotheses.some(x=>typeof x!=="string")))invalid(n+".competingHypotheses must be an array of strings");
  });
  if(Object.hasOwn(patch,"relations")) list(patch.relations,"relations",(v,n)=>{
@@ -122,7 +122,7 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
   payload.etymologies=[];
   for(const item of patch.etymologies) {
    await client.query("INSERT INTO acl.etymology_hypothesis(entry_id,classification,explanation,source_language,source_form,certainty_code,is_preferred) VALUES ($1,$2,$3,$4,$5,$6,$7)",
-    [entry.id,item.classification,item.explanation??null,item.sourceLanguage??null,item.sourceForm??null,item.certainty,item.isPreferred??false]);
+    [entry.id,item.classification,item.explanation??null,item.sourceLanguage??null,item.sourceForm??null,item.certainty,false]);
    const sourceIds=[];
    for(const publicId of item.sourceIds??[]) {
     const source=await client.query("SELECT id FROM acl.source WHERE public_id=$1 AND tenant_id=$2",[publicId,context.tenantId]);
