@@ -1,0 +1,16 @@
+{
+  "name": "@acl/search",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Draft Arabic lexicon search and normalization engine",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
