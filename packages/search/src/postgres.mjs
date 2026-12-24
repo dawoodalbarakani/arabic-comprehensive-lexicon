@@ -54,6 +54,14 @@ export function buildPostgresSearchQuery(query, options = {}) {
     WHERE grant_row.entry_id = e.id
       AND grant_row.principal_id = ${principalParam}
       AND grant_row.permission_code IN ('search', 'read')
+  ) OR EXISTS (
+    SELECT 1
+      FROM acl.membership_role mr
+      JOIN acl.role_permission rp
+        ON rp.tenant_id = mr.tenant_id AND rp.role_id = mr.role_id
+     WHERE mr.tenant_id = e.tenant_id
+       AND mr.principal_id = ${principalParam}
+       AND rp.permission_code IN ('entry.search', 'entry.read')
   ))`;
   const filterSql = filters.length ? ` AND ${filters.join(" AND ")}` : "";
   const lemmaMatch = `(lemma.text_original = ${originalParam} OR lemma.search_key = ${strictParam}${prefixEnabled ? ` OR lemma.search_key LIKE ${prefixParam} ESCAPE E'\\\\'` : ""}${tokenEnabled ? ` OR position(' ' || ${tokenParam} || ' ' in ' ' || lemma.search_key || ' ') > 0` : ""})`;
