@@ -9,6 +9,7 @@ import { searchPostgres } from "../../search/src/postgres.mjs";
 import { requirePermission } from "../../search/src/authorization.mjs";
 import { exportAclEntries, importAclEntries } from "../../search/src/exchange.mjs";
 import { transitionEditorialStatus } from "../../search/src/editorial-workflow.mjs";
+import { updateEditorialEntry } from "../../search/src/editorial-write.mjs";
 import { createSource, createAttestation, linkAttestationToSense, updateSourceRights, verifySource, reviewAttestation } from "../../search/src/source-provenance.mjs";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -114,6 +115,7 @@ function errorResponse(error) {
       ["ACL_RECORD_TOO_LARGE", "ACL_EXPORT_TOO_LARGE"].includes(error.code) ? 413 :
         error.code === "ACL_MEMBERSHIP_REQUIRED" ? 403 :
           error.code === "ACL_PERMISSION_DENIED" || error.code === "ACL_EXPORT_RIGHTS_DENIED" ? 403 :
+            ["ACL_VERSION_CONFLICT","ACL_DUPLICATE_FORM_ID","ACL_DUPLICATE_SENSE_ID"].includes(error.code) ? 409 :
             error.code === "ACL_ENTRY_NOT_FOUND" || error.code === "ACL_SOURCE_NOT_FOUND" ? 404 : 500);
   return {
     status,
@@ -214,6 +216,13 @@ async function handleAuthenticated(req, client, context, url, exchangeAdapter) {
   }
 
   const entryMatch = /^\/v1\/entries\/([^/]+)$/u.exec(url.pathname);
+  if (req.method === "PATCH" && entryMatch) {
+    const body = await readJson(req);
+    const result = await updateEditorialEntry(
+      client, context, decodeURIComponent(entryMatch[1]), body,
+    );
+    return { status: 200, body: result };
+  }
   if (req.method === "GET" && entryMatch) {
     const publicId = decodeURIComponent(entryMatch[1]);
     const result = await client.query(
