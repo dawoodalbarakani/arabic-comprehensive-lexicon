@@ -11,3 +11,5 @@ export { resolveTrustedRequestContext } from "./identity/context.mjs";
 export { withTenantTransaction } from "./identity/tenant-transaction.mjs";
 
 export { hasPermission, requirePermission, resolveEffectivePermissions } from "./authorization.mjs";
+
+export { transitionEditorialStatus } from "./editorial-workflow.mjs";
