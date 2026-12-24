@@ -63,5 +63,11 @@ test("rejects multiple audiences without matching azp",async()=>{
    .setAudience(["acl-api","other-api"])
    .setSubject("user-1").setIssuedAt().setExpirationTime("5m").sign(privateKey);
   await assert.rejects(verify(token),/authorized party/u);
+  const singleAudienceWrongAzp=await new SignJWT({azp:"other-client"})
+   .setProtectedHeader({alg:"RS256",kid:"acl-test-key"})
+   .setIssuer("https://issuer.example.test")
+   .setAudience("acl-api")
+   .setSubject("user-1").setIssuedAt().setExpirationTime("5m").sign(privateKey);
+  await assert.rejects(verify(singleAudienceWrongAzp),/authorized party/u);
  }finally{await new Promise((resolve)=>server.close(resolve));}
 });
