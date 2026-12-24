@@ -11,6 +11,7 @@ const migrationPaths = [
   "../../../db/postgresql/004_identity_tenancy.sql",
   "../../../db/postgresql/005_rls.sql",
   "../../../db/postgresql/006_editorial_workflow.sql",
+  "../../../db/postgresql/007_source_provenance.sql",
 ];
 
 test("PostgreSQL search enforces visibility and per-principal grants before count/page", {
@@ -39,6 +40,20 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
       RETURNING id, public_id
     `);
     const byPublicId = Object.fromEntries(rows.rows.map((row) => [row.public_id, row.id]));
+    const sourceFixture = await client.query(
+      "INSERT INTO acl.source(public_id, source_type, title, rights_status) VALUES ('ACL-SOURCE-1','book','Test Source','unknown') RETURNING id",
+    );
+    const rightsEvent = await client.query(
+      "INSERT INTO acl.source_rights_event(source_id, actor_id, from_rights_status, to_rights_status, rights_note) VALUES ($1,'test-editor','unknown','restricted','Rights review required') RETURNING id",
+      [sourceFixture.rows[0].id],
+    );
+    await client.query("SAVEPOINT rights_event_update_attempt");
+    await assert.rejects(
+      client.query("UPDATE acl.source_rights_event SET rights_note='tampered' WHERE id=$1", [rightsEvent.rows[0].id]),
+      /append-only/u,
+    );
+    await client.query("ROLLBACK TO SAVEPOINT rights_event_update_attempt");
+    await client.query("RELEASE SAVEPOINT rights_event_update_attempt");
     const auditEvent = await client.query(
       "INSERT INTO acl.editorial_event(entry_id, event_type, actor_id, note) VALUES ($1,'note_added','test-editor','immutable test') RETURNING id",
       [byPublicId["ACL-SEC-IT-3"]],

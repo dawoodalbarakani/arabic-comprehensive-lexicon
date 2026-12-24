@@ -67,3 +67,6 @@
 - [ترحيل الهوية](db/postgresql/004_identity_tenancy.sql)
 - [ترحيل RLS](db/postgresql/005_rls.sql)
 - [ترحيل سجل التدقيق](db/postgresql/006_editorial_workflow.sql)
+
+- [المصادر والشواهد وحقوق الاستخدام](docs/16-SOURCE-PROVENANCE-v1.0.md)
+- [ترحيل provenance](db/postgresql/007_source_provenance.sql)

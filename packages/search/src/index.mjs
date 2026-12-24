@@ -13,3 +13,5 @@ export { withTenantTransaction } from "./identity/tenant-transaction.mjs";
 export { hasPermission, requirePermission, resolveEffectivePermissions } from "./authorization.mjs";
 
 export { transitionEditorialStatus } from "./editorial-workflow.mjs";
+
+export { createAttestation, createSource, isSourceExportable, linkAttestationToSense, reviewAttestation, updateSourceRights, verifySource } from "./source-provenance.mjs";
