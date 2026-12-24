@@ -18,10 +18,10 @@
 4. [مخطط JSON Schema](schemas/acl-entry.schema.json)
 5. [أمثلة بيانات](examples/)
 6. [نموذج البيانات ACL-DATA v1.0](docs/04-DATA-MODEL-v1.0.md)
-9. [استراتيجية اختبار البيانات](docs/05-DATA-TESTING-v1.0.md)
-10. [اختبارات PostgreSQL](tests/postgresql/001_smoke_test.sql)
 7. [دليل PostgreSQL](db/postgresql/README.md)
 8. [المخطط الأولي لقاعدة البيانات](db/postgresql/001_initial_schema.sql)
+9. [استراتيجية اختبار البيانات](docs/05-DATA-TESTING-v1.0.md)
+10. [اختبارات PostgreSQL](tests/postgresql/001_smoke_test.sql)
 
 ## مبادئ غير قابلة للتفاوض
 - التوثيق قبل الاعتماد، وإظهار درجة اليقين ومصدر كل ادعاء قابل للتحقق.
