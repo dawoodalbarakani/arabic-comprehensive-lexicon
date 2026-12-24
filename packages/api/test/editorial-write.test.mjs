@@ -13,8 +13,8 @@ function fixtureClient() {
   const payload={id:"ACL-ENTRY-1",schemaVersion:"1.0",entryType:"word",lemma:{text:"كتاب",normalizedSearchKey:"كتاب",language:"ar",script:"Arab"},forms:[],senses:[{id:"ACL-SENSE-1",definition:{ar:"تعريف قديم"},status:"draft"}],editorial:{status:"draft"},metadata:{revision:3,updatedAt:"2026-01-01T00:00:00.000Z"}};
   return {calls,async query(sql,values=[]) {
     calls.push({sql,values});
-    if(sql.includes("FROM acl.tenant t")) return {rows:[{tenant_id:"tenant-a",tenant_key:"tenant-a",principal_id:"oidc:"+issuer+"editor-1"}]};
     if(sql.includes("SELECT DISTINCT rp.permission_code")) return {rows:[{permission_code:"entry.edit"}]};
+    if(sql.includes("FROM acl.tenant t")) return {rows:[{tenant_id:"tenant-a",tenant_key:"tenant-a",principal_id:"oidc:"+issuer+"editor-1"}]};
     if(sql.includes("FROM acl.lexical_entry e JOIN acl.lemma")) return {rows:[{id:"entry-uuid",public_id:"ACL-ENTRY-1",editorial_status:"draft",version_no:3,lemma_text:"كتاب",payload}]};
     if(sql.includes("UPDATE acl.lexical_entry SET version_no")) return {rows:[{public_id:"ACL-ENTRY-1",editorial_status:"draft",version_no:4,updated_at:new Date("2026-12-24T00:00:00.000Z")}]};
     if(sql.includes("RETURNING id,event_at")) return {rows:[{id:"event-1",event_at:new Date("2026-12-24T00:00:00.000Z")}]};
