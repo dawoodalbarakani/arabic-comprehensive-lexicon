@@ -10,6 +10,7 @@ const migrationPaths = [
   "../../../db/postgresql/003_search_security.sql",
   "../../../db/postgresql/004_identity_tenancy.sql",
   "../../../db/postgresql/005_rls.sql",
+  "../../../db/postgresql/006_editorial_workflow.sql",
 ];
 
 test("PostgreSQL search enforces visibility and per-principal grants before count/page", {
@@ -38,6 +39,19 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
       RETURNING id, public_id
     `);
     const byPublicId = Object.fromEntries(rows.rows.map((row) => [row.public_id, row.id]));
+    const auditEvent = await client.query(
+      "INSERT INTO acl.editorial_event(entry_id, event_type, actor_id, note) VALUES ($1,'note_added','test-editor','immutable test') RETURNING id",
+      [byPublicId["ACL-SEC-IT-3"]],
+    );
+    await assert.rejects(
+      client.query("UPDATE acl.editorial_event SET note='tampered' WHERE id=$1", [auditEvent.rows[0].id]),
+      /append-only/u,
+    );
+    await assert.rejects(
+      client.query("DELETE FROM acl.editorial_event WHERE id=$1", [auditEvent.rows[0].id]),
+      /append-only/u,
+    );
+
 
     await client.query(
       "INSERT INTO acl.lemma (entry_id, text_original, search_key) VALUES ($1,'كتاب','كتاب'),($2,'كتاب','كتاب'),($3,'كتاب','كتاب'),($4,'كتاب','كتاب')",
