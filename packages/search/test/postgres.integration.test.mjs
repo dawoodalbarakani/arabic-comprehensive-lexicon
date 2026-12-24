@@ -287,6 +287,10 @@ test("PostgreSQL exchange adapter performs a tenant-scoped round trip", {
         context,persistEntry:(value,meta)=>adapter.persistEntry(client,value,meta)
       });
       assert.equal(imported.imported,1);
+      await client.query(
+        "INSERT INTO acl.entry_access_grant(entry_id,principal_id,permission_code) SELECT id,$2,'read' FROM acl.lexical_entry WHERE tenant_id=$3 AND public_id=$1",
+        [entry.id, context.principalId, tenantId],
+      );
       const iterator = await adapter.listEntries(client,context);
       const exported=[];
       for await (const value of iterator) if(value.id===entry.id) exported.push(value);
@@ -318,6 +322,9 @@ test("PostgreSQL exchange adapter performs a tenant-scoped round trip", {
       assert.equal(rightsImport.imported, 1);
       assert.equal(await adapter.canExport(client, context, rightsEntry), false,
         "unknown or unreviewed source rights must block export");
+      const visibleIds = [];
+      for await (const visible of await adapter.listEntries(client, context)) visibleIds.push(visible.id);
+      assert.ok(!visibleIds.includes(rightsEntry.id), "entries without a read grant must not be exported");
     });
   } finally {
     await pool.end();
