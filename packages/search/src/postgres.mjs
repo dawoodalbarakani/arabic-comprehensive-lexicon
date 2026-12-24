@@ -33,7 +33,8 @@ export function buildPostgresSearchQuery(query, options = {}) {
   const bind = (value) => { values.push(value); return `$${values.length}`; };
   const originalParam = bind(query);
   const strictParam = bind(strictQuery);
-  const principalParam = bind(principalId);\n  const tenantParam = bind(tenantId);
+  const principalParam = bind(principalId);
+  const tenantParam = bind(tenantId);
   const prefixEnabled = options.prefix === true;
   const prefixParam = prefixEnabled ? bind(escapeLikePrefix(strictQuery)) : null;
   const tokenEnabled = options.token === true;
