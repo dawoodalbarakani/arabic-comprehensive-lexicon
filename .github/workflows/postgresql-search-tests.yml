@@ -1,0 +1,44 @@
+name: PostgreSQL search tests
+
+on:
+  pull_request:
+    paths:
+      - "db/postgresql/**"
+      - "packages/search/**"
+      - "docker-compose.search-test.yml"
+      - ".github/workflows/postgresql-search-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "db/postgresql/**"
+      - "packages/search/**"
+      - "docker-compose.search-test.yml"
+      - ".github/workflows/postgresql-search-tests.yml"
+
+jobs:
+  postgres-search:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: acl_search_test
+          POSTGRES_USER: acl_test
+          POSTGRES_PASSWORD: acl_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U acl_test -d acl_search_test"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --prefix packages/search pg@8.16.3
+      - name: Run PostgreSQL and compiler tests
+        env:
+          ACL_TEST_DATABASE_URL: postgres://acl_test:acl_test_only@localhost:5432/acl_search_test
+        run: node --test packages/search/test/*.test.mjs
