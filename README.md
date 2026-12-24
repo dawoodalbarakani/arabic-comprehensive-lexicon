@@ -56,3 +56,14 @@
 
 ## Search security (draft)
 تضيف الحزمة سياسة ظهور للمداخل المنشورة: عام أو بمنحة بحث صريحة مرتبطة بهوية principal موثوقة من الخادم. راجع [ACL-SEARCH-SECURITY v1.0](docs/10-SEARCH-SECURITY-v1.0.md). لا تمثل هذه الدفعة نظام هوية أو RBAC أو عزل مستأجر كاملاً.
+
+
+## الهوية والأمن والتحرير
+- [نموذج الهوية والمستأجرين](docs/11-IDENTITY-TENANCY-v1.0.md)
+- [عقد موفر الهوية](docs/12-IDENTITY-PROVIDER-v1.0.md)
+- [سياسات PostgreSQL RLS](docs/13-POSTGRESQL-RLS-v1.0.md)
+- [محرك الصلاحيات](docs/14-AUTHORIZATION-v1.0.md)
+- [سير التحرير والتدقيق](docs/15-EDITORIAL-WORKFLOW-v1.0.md)
+- [ترحيل الهوية](db/postgresql/004_identity_tenancy.sql)
+- [ترحيل RLS](db/postgresql/005_rls.sql)
+- [ترحيل سجل التدقيق](db/postgresql/006_editorial_workflow.sql)
