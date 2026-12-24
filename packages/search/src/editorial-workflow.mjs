@@ -1,4 +1,5 @@
 import { requirePermission } from "./authorization.mjs";
+import { isTrustedRequestContext } from "./identity/context.mjs";
 
 const TRANSITIONS = Object.freeze({
   discovered: Object.freeze({ candidate: "entry.edit" }),
@@ -62,6 +63,7 @@ export async function transitionEditorialStatus(
   if (!client || typeof client.query !== "function") {
     throw new TypeError("client must expose query(text, values)");
   }
+  if (!isTrustedRequestContext(context)) throw new TypeError("a verified ACL request context is required");
   validateInput(entryPublicId, targetStatus, options);
 
   const selected = await client.query(
