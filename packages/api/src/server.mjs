@@ -4,6 +4,7 @@ import { withTenantTransaction } from "../../search/src/identity/tenant-transact
 import { resolveTrustedRequestContext } from "../../search/src/identity/context.mjs";
 import { searchPostgres } from "../../search/src/postgres.mjs";
 import { requirePermission } from "../../search/src/authorization.mjs";
+import { exportAclEntries, importAclEntries } from "../../search/src/exchange.mjs";
 import { transitionEditorialStatus } from "../../search/src/editorial-workflow.mjs";
 import { createSource, createAttestation, linkAttestationToSense, updateSourceRights, verifySource, reviewAttestation } from "../../search/src/source-provenance.mjs";
 
@@ -51,6 +52,41 @@ async function readJson(req) {
   }
 }
 
+async function* readNdjsonLines(req, maxTotalBytes = 50 * 1024 * 1024) {
+  const contentType = req.headers["content-type"] ?? "";
+  if (!contentType.toLowerCase().startsWith("application/x-ndjson")) {
+    const error = new Error("application/x-ndjson content type required");
+    error.statusCode = 415;
+    error.code = "ACL_CONTENT_TYPE_UNSUPPORTED";
+    throw error;
+  }
+  let buffer = "";
+  let total = 0;
+  for await (const chunk of req) {
+    total += chunk.length;
+    if (total > maxTotalBytes) {
+      const error = new Error("import body too large");
+      error.statusCode = 413;
+      error.code = "ACL_BODY_TOO_LARGE";
+      throw error;
+    }
+    buffer += chunk.toString("utf8");
+    let newline;
+    while ((newline = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, newline).replace(/\r$/u, "");
+      buffer = buffer.slice(newline + 1);
+      if (Buffer.byteLength(line, "utf8") > 1_000_000) {
+        const error = new Error("NDJSON record too large");
+        error.statusCode = 413;
+        error.code = "ACL_RECORD_TOO_LARGE";
+        throw error;
+      }
+      yield line;
+    }
+  }
+  if (buffer.length > 0) yield buffer;
+}
+
 function bearerToken(req) {
   const header = req.headers.authorization;
   if (typeof header !== "string") return null;
@@ -73,7 +109,7 @@ function errorResponse(error) {
   };
 }
 
-async function handleAuthenticated(req, client, context, url) {
+async function handleAuthenticated(req, client, context, url, exchangeAdapter) {
   if (req.method === "GET" && url.pathname === "/v1/search") {
     const query = url.searchParams.get("q") ?? "";
     const page = Number(url.searchParams.get("page") ?? 1);
@@ -92,6 +128,44 @@ async function handleAuthenticated(req, client, context, url) {
       page, pageSize, filters,
     });
     return { status: 200, body: result };
+  }
+
+  if (req.method === "POST" && url.pathname === "/v1/import") {
+    if (typeof exchangeAdapter?.persistEntry !== "function") {
+      return { status: 501, body: { error: "ACL_IMPORT_ADAPTER_UNAVAILABLE", message: "import persistence adapter is not configured" } };
+    }
+    await requirePermission(client, context, "entry.create");
+    const dryRun = url.searchParams.get("dryRun") === "true";
+    const result = await importAclEntries(readNdjsonLines(req), {
+      context,
+      dryRun,
+      persistEntry: (entry, metadata) => exchangeAdapter.persistEntry(client, entry, metadata),
+    });
+    return { status: 200, body: result };
+  }
+
+  if (req.method === "GET" && url.pathname === "/v1/export") {
+    if (typeof exchangeAdapter?.listEntries !== "function" || typeof exchangeAdapter?.canExport !== "function") {
+      return { status: 501, body: { error: "ACL_EXPORT_ADAPTER_UNAVAILABLE", message: "export adapter is not configured" } };
+    }
+    await requirePermission(client, context, "entry.read");
+    const entries = await exchangeAdapter.listEntries(client, context);
+    const chunks = [];
+    let manifest;
+    for await (const line of exportAclEntries(entries, {
+      canExport: (entry) => exchangeAdapter.canExport(client, context, entry),
+      onManifest: async (value) => { manifest = value; },
+    })) chunks.push(line);
+    return {
+      status: 200,
+      raw: chunks.join(""),
+      headers: {
+        "content-type": "application/x-ndjson; charset=utf-8",
+        "cache-control": "no-store",
+        "x-acl-export-sha256": manifest.sha256,
+        "x-acl-export-record-count": String(manifest.recordCount),
+      },
+    };
   }
 
   if (req.method === "GET" && url.pathname === "/v1/editorial/queue") {
@@ -207,7 +281,7 @@ async function handleAuthenticated(req, client, context, url) {
  * Create an HTTP server. The caller owns listening, TLS termination, shutdown,
  * rate limiting and production DB pool configuration.
  */
-export function createAclHttpServer({ pool, verifyToken, issuer, audience, now }) {
+export function createAclHttpServer({ pool, verifyToken, issuer, audience, now, exchangeAdapter }) {
   if (!pool || typeof pool.connect !== "function") throw new TypeError("a PostgreSQL Pool is required");
   if (typeof verifyToken !== "function") throw new TypeError("cryptographic verifyToken is required");
   if (!issuer || !audience) throw new TypeError("issuer and audience are required");
@@ -234,9 +308,9 @@ export function createAclHttpServer({ pool, verifyToken, issuer, audience, now }
           "SELECT set_config('acl.principal_id', $1, true)",
           [context.principalId],
         );
-        return handleAuthenticated(req, client, context, url);
+        return handleAuthenticated(req, client, context, url, exchangeAdapter);
       });
-      return json(res, result.status, result.body);
+      if (result.raw !== undefined) {\n        res.writeHead(result.status, result.headers ?? {});\n        return res.end(result.raw);\n      }\n      return json(res, result.status, result.body);
     } catch (error) {
       const mapped = errorResponse(error);
       return json(res, mapped.status, mapped.body);
