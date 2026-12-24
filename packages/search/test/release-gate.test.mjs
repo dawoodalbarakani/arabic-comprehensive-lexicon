@@ -14,7 +14,8 @@ function readyManifest(){
   sourceRightsSummary:{unknown:0,restricted:0},
   legalReview:approval(),
   editorialApproval:approval(),
-  rightsExclusionReportSha256:"b".repeat(64),\n  qualityReportSha256:"c".repeat(64),
+  rightsExclusionReportSha256:"b".repeat(64),
+  qualityReportSha256:"c".repeat(64),
  };
 }
 
@@ -33,7 +34,9 @@ test("requires separate approved license decisions for all scopes",()=>{
  assert.ok(result.blockers.some((item)=>item.code==="LICENSE_UNDECIDED"));
 });
 
-test("requires a source-rights summary and blocks unresolved rights",()=>{\n const missing=readyManifest();delete missing.sourceRightsSummary;\n assert.ok(evaluatePublicReleaseReadiness(missing).blockers.some((item)=>item.code==="SOURCE_RIGHTS_SUMMARY_REQUIRED"));
+test("requires a source-rights summary and blocks unresolved rights",()=>{
+ const missing=readyManifest();delete missing.sourceRightsSummary;
+ assert.ok(evaluatePublicReleaseReadiness(missing).blockers.some((item)=>item.code==="SOURCE_RIGHTS_SUMMARY_REQUIRED"));
  const manifest=readyManifest();
  manifest.sourceRightsSummary.unknown=2;
  const result=evaluatePublicReleaseReadiness(manifest);
