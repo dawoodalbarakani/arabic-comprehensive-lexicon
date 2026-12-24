@@ -88,13 +88,6 @@ paths:
       responses:
         "201": { description: Attestation created }
         "403": { description: source.manage required }
-components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-
   /v1/editorial/queue:
     get:
       parameters:
@@ -185,3 +178,11 @@ components:
                 relevanceNote: { type: string }
       responses:
         "201": { description: Attestation linked to sense }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
