@@ -54,3 +54,15 @@ test("executes with a pg-compatible client and maps pagination", async () => {
   assert.equal(result.pagination.total, 1);
   assert.equal(result.results[0].score, 1000);
 });
+
+test("retains total count when the requested page has no rows", async () => {
+  const client = {
+    async query() {
+      return { rows: [{ id: null, public_id: null, matched_text: null, matched_field: null, score: null, total_count: "4" }] };
+    },
+  };
+  const result = await searchPostgres(client, "كتاب", { page: 9, pageSize: 2 });
+  assert.equal(result.pagination.total, 4);
+  assert.deepEqual(result.results, []);
+  assert.equal(result.pagination.totalPages, 2);
+});
