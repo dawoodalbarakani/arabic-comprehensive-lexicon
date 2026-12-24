@@ -25,6 +25,7 @@ function permittedClient() {
     if (sql.includes("INSERT INTO acl.source_rights_event")) return {rows:[{id:"event-1"}]};
     if (sql.includes("INSERT INTO acl.source")) return {rows:[{id:"source-1",public_id:"SRC-1",title:"Test",rights_status:values[9],license_name:values[10],verification_status:"unverified"}]};
     if (sql.includes("SELECT id FROM acl.source")) return {rows:[{id:"source-1"}]};
+    if (sql.includes("INSERT INTO acl.attestation_sense")) return {rows:[{attestation_id:"att-1",sense_id:"sense-1"}]};
     if (sql.includes("INSERT INTO acl.attestation")) return {rows:[{id:"att-1",public_id:"ATT-1",review_status:"candidate",text_sha256:values[9]}]};
     if (sql.includes("INSERT INTO acl.attestation_sense")) return {rows:[{attestation_id:"att-1",sense_id:"sense-1"}]};
     if (sql.includes("UPDATE acl.source") && sql.includes("verification_status=$1")) return {rows:[{id:"source-1",verification_status:values[0]}]};
