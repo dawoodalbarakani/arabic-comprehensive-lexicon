@@ -1,0 +1,36 @@
+@use "@carbon/react";
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--cds-background);
+}
+
+.acl-workspace {
+  min-height: 100vh;
+}
+
+.acl-page-heading {
+  margin-block: 1.5rem;
+}
+
+.acl-results {
+  margin-block-start: 1rem;
+}
+
+.acl-entry-detail {
+  margin-block-start: 1.5rem;
+}
+
+.acl-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-block-start: 1rem;
+}
