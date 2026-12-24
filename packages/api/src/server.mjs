@@ -324,7 +324,8 @@ export function createAclHttpServer({ pool, verifyToken, issuer, audience, now, 
       if (result.raw !== undefined) {
         res.writeHead(result.status, result.headers ?? {});
         return res.end(result.raw);
-      }\n      return json(res, result.status, result.body);
+      }
+      return json(res, result.status, result.body);
     } catch (error) {
       const mapped = errorResponse(error);
       return json(res, mapped.status, mapped.body);
