@@ -110,20 +110,15 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
     const tenantB = await client.query(
       "SELECT id FROM acl.tenant WHERE tenant_key='acl-test-tenant-b'",
     );
+    const foreignRole = await client.query(
+      "INSERT INTO acl.role_definition(tenant_id, role_key, label_ar) VALUES ($1,'foreign','دور') RETURNING id",
+      [tenantB.rows[0].id],
+    );
     await assert.rejects(
       client.query(
         "INSERT INTO acl.membership_role(tenant_id, principal_id, role_id) VALUES ($1,'acl-identity-test-user',$2)",
-        [defaultTenantId, role.rows[0].id],
-      ).then(async () => {
-        const crossTenantRole = await client.query(
-          "INSERT INTO acl.role_definition(tenant_id, role_key, label_ar) VALUES ($1,'foreign','دور') RETURNING id",
-          [tenantB.rows[0].id],
-        );
-        return client.query(
-          "INSERT INTO acl.membership_role(tenant_id, principal_id, role_id) VALUES ($1,'acl-identity-test-user',$2)",
-          [defaultTenantId, crossTenantRole.rows[0].id],
-        );
-      }),
+        [defaultTenantId, foreignRole.rows[0].id],
+      ),
     );
     await client.query("ROLLBACK");
   } catch (error) {
