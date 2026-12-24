@@ -78,3 +78,5 @@
 
 - [جودة المحتوى وتقييم البحث](docs/19-QUALITY-EVALUATION-v1.0.md)
 - [مجموعة اختبار البحث الاصطناعية](tests/quality/gold-search.json)
+
+- [واجهة التحرير](docs/20-EDITORIAL-UI-v1.0.md)
