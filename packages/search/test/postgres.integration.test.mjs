@@ -1,4 +1,7 @@
 import test from "node:test";
+import { createServer as createHttpServer } from "node:http";
+import { generateKeyPair, exportJWK, SignJWT } from "jose";
+import { createAclHttpServer } from "../../api/src/server.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { searchPostgres } from "../src/postgres.mjs";
@@ -302,6 +305,81 @@ test("PostgreSQL exchange adapter performs a tenant-scoped round trip", {
       assert.equal(manifest.sha256.length,64);
     });
   } finally {
+    await pool.end();
+  }
+});
+
+
+test("OIDC-authenticated HTTP import/export completes against PostgreSQL and tenant RBAC", {
+  skip: !databaseUrl && "Set ACL_TEST_DATABASE_URL to a disposable PostgreSQL database",
+}, async () => {
+  const { default: pg } = await import("pg");
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 4 });
+  const issuer = "https://acl-api-exchange-test.example/";
+  const audience = "acl-api-exchange-test";
+  const subject = "http-exchange-integration";
+  const principalId = "oidc:" + issuer + subject;
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const jwk = await exportJWK(publicKey);
+  jwk.kid = "acl-api-exchange-test-key";
+  jwk.alg = "RS256";
+  jwk.use = "sig";
+  const jwksServer = createHttpServer((_req, res) => {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "public, max-age=60" });
+    res.end(JSON.stringify({ keys: [jwk] }));
+  });
+  let api;
+  try {
+    const tenant = await pool.query("SELECT id FROM acl.tenant WHERE tenant_key='acl-default'");
+    const tenantId = tenant.rows[0].id;
+    await pool.query("INSERT INTO acl.principal(id) VALUES ($1) ON CONFLICT DO NOTHING", [principalId]);
+    await pool.query("INSERT INTO acl.tenant_membership(tenant_id,principal_id,status) VALUES ($1,$2,'active') ON CONFLICT (tenant_id,principal_id) DO UPDATE SET status='active'", [tenantId,principalId]);
+    const role = await pool.query(
+      "INSERT INTO acl.role_definition(tenant_id,role_key,label_ar) VALUES ($1,'exchange-api-integration','اختبار التبادل') RETURNING id",
+      [tenantId],
+    );
+    await pool.query("INSERT INTO acl.role_permission(tenant_id,role_id,permission_code) VALUES ($1,$2,'entry.create'),($1,$2,'entry.read')", [tenantId,role.rows[0].id]);
+    await pool.query("INSERT INTO acl.membership_role(tenant_id,principal_id,role_id) VALUES ($1,$2,$3)", [tenantId,principalId,role.rows[0].id]);
+
+    await new Promise((resolve) => jwksServer.listen(0, "127.0.0.1", resolve));
+    const jwksUri = "http://127.0.0.1:" + jwksServer.address().port + "/jwks";
+    api = createAclHttpServer({
+      pool, issuer, audience,
+      oidc: { jwksUri, allowInsecureLocalhost: true },
+    });
+    await new Promise((resolve) => api.listen(0, "127.0.0.1", resolve));
+    const base = "http://127.0.0.1:" + api.address().port;
+    const token = await new SignJWT({ scope: "openid profile" })
+      .setProtectedHeader({ alg: "RS256", kid: jwk.kid })
+      .setIssuer(issuer).setAudience(audience).setSubject(subject)
+      .setIssuedAt().setExpirationTime("5m").sign(privateKey);
+    const entry = structuredClone(example);
+    entry.id = "ACL-POSTGRES-HTTP-EXCHANGE";
+    const headers = {
+      authorization: "Bearer " + token,
+      "x-acl-tenant-id": tenantId,
+      "content-type": "application/x-ndjson",
+    };
+    const imported = await fetch(base + "/v1/import", {
+      method: "POST", headers, body: JSON.stringify(entry) + "\n",
+    });
+    assert.equal(imported.status, 200, await imported.text());
+    const importedBody = await imported.json();
+    assert.equal(importedBody.imported, 1);
+
+    const exported = await fetch(base + "/v1/export", {
+      headers: { authorization: headers.authorization, "x-acl-tenant-id": tenantId },
+    });
+    assert.equal(exported.status, 200, await exported.text());
+    assert.equal(exported.headers.get("x-acl-export-record-count"), "1");
+    const exportedRecords = (await exported.text()).trim().split("\n").map((line) => JSON.parse(line));
+    assert.equal(exportedRecords.length, 1);
+    assert.equal(exportedRecords[0].id, entry.id);
+    assert.equal(exportedRecords[0].editorial.status, "candidate");
+    assert.equal(exportedRecords[0].senses[0].status, "draft");
+  } finally {
+    if (api?.listening) await new Promise((resolve) => api.close(resolve));
+    if (jwksServer.listening) await new Promise((resolve) => jwksServer.close(resolve));
     await pool.end();
   }
 });
