@@ -96,9 +96,9 @@ function bearerToken(req) {
 
 function errorResponse(error) {
   const status = error.statusCode ??
-    (error instanceof TypeError ? 400 :
+    (error instanceof TypeError || ["ACL_INVALID_JSON", "ACL_SCHEMA_VALIDATION_FAILED", "ACL_DUPLICATE_ENTRY_ID"].includes(error.code) ? 400 :
       error.code === "ACL_MEMBERSHIP_REQUIRED" ? 403 :
-        error.code === "ACL_PERMISSION_DENIED" ? 403 :
+        error.code === "ACL_PERMISSION_DENIED" || error.code === "ACL_EXPORT_RIGHTS_DENIED" ? 403 :
           error.code === "ACL_ENTRY_NOT_FOUND" || error.code === "ACL_SOURCE_NOT_FOUND" ? 404 : 500);
   return {
     status,
@@ -152,10 +152,20 @@ async function handleAuthenticated(req, client, context, url, exchangeAdapter) {
     const entries = await exchangeAdapter.listEntries(client, context);
     const chunks = [];
     let manifest;
+    let exportBytes = 0;
     for await (const line of exportAclEntries(entries, {
       canExport: (entry) => exchangeAdapter.canExport(client, context, entry),
       onManifest: async (value) => { manifest = value; },
-    })) chunks.push(line);
+    })) {
+      exportBytes += Buffer.byteLength(line, "utf8");
+      if (exportBytes > 50 * 1024 * 1024) {
+        const error = new Error("export exceeds 50 MiB response limit");
+        error.statusCode = 413;
+        error.code = "ACL_EXPORT_TOO_LARGE";
+        throw error;
+      }
+      chunks.push(line);
+    }
     return {
       status: 200,
       raw: chunks.join(""),
@@ -310,7 +320,10 @@ export function createAclHttpServer({ pool, verifyToken, issuer, audience, now, 
         );
         return handleAuthenticated(req, client, context, url, exchangeAdapter);
       });
-      if (result.raw !== undefined) {\n        res.writeHead(result.status, result.headers ?? {});\n        return res.end(result.raw);\n      }\n      return json(res, result.status, result.body);
+      if (result.raw !== undefined) {
+        res.writeHead(result.status, result.headers ?? {});
+        return res.end(result.raw);
+      }\n      return json(res, result.status, result.body);
     } catch (error) {
       const mapped = errorResponse(error);
       return json(res, mapped.status, mapped.body);
