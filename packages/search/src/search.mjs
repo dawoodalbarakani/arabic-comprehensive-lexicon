@@ -77,15 +77,25 @@ function classifyMatch(query, field, options) {
   }
 
   if (options.expanded) {
-    const queryKeys = normalizeExpanded(query, options.expanded);
-    const textKeys = normalizeExpanded(original, options.expanded);
+    const queryKeys = [
+      { value: strictQuery, transformation: null },
+      ...normalizeExpanded(query, options.expanded),
+    ];
+    const textKeys = [
+      { value: strictText, transformation: null },
+      ...normalizeExpanded(original, options.expanded),
+    ];
     for (const queryKey of queryKeys) {
-      const match = textKeys.find((textKey) => textKey.value === queryKey.value);
+      const match = textKeys.find(
+        (textKey) =>
+          textKey.value === queryKey.value &&
+          (textKey.transformation !== null || queryKey.transformation !== null),
+      );
       if (match) {
         return {
           type: "EXPANDED",
           profile: "EXPANDED",
-          transform: queryKey.transformation,
+          transform: queryKey.transformation ?? match.transformation,
         };
       }
     }
