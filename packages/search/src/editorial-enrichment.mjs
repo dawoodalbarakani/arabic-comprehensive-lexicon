@@ -113,7 +113,7 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
     "INSERT INTO acl.pronunciation(entry_id,form_id,system,value,variety_code,region_code,confidence) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id",
     [formId?null:entry.id,formId,item.system,item.value,item.variety??null,item.region??null,item.confidence??null]);
    const sourceIds=[];for(const publicId of item.sourceIds??[]){const source=await client.query("SELECT id FROM acl.source WHERE public_id=$1 AND tenant_id=$2",[publicId,context.tenantId]);if(source.rows.length!==1){const e=new Error("pronunciation source is not available in this tenant");e.code="ACL_INVALID_SOURCE_REFERENCE";e.statusCode=422;throw e;}sourceIds.push(publicId);}
-   payload.pronunciations.push({system:item.system,value:item.value,...(item.variety?{variety:item.variety}:{}),...(item.region?{region:item.region}:{}),...(sourceIds.length?{sourceIds}:{}),...(item.confidence!==undefined?{confidence:item.confidence}:{})});
+   payload.pronunciations.push({system:item.system,value:item.value,...(item.variety?{variety:item.variety}:{}),...(item.region?{region:item.region}:{}),...(item.formId?{formId:item.formId}:{}),...(sourceIds.length?{sourceIds}:{}),...(item.confidence!==undefined?{confidence:item.confidence}:{})});
   }
   changed.push("pronunciations");
  }
