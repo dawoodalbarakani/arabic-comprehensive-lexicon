@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 42 28% 97%;
+  --foreground: 210 24% 16%;
+  --card: 0 0% 100%;
+  --card-foreground: 210 24% 16%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 210 24% 16%;
+  --primary: 173 78% 23%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 42 22% 92%;
+  --secondary-foreground: 210 24% 18%;
+  --muted: 38 18% 93%;
+  --muted-foreground: 215 12% 44%;
+  --accent: 38 48% 91%;
+  --accent-foreground: 26 45% 25%;
+  --destructive: 0 72% 48%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 38 15% 86%;
+  --input: 38 15% 86%;
+  --ring: 173 78% 23%;
+  --radius: 0.8rem;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+html {
+  scroll-behavior: smooth;
+}
+body {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family:
+    "IBM Plex Sans Arabic", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+  font-feature-settings: "kern";
+}
+::selection {
+  background: hsl(var(--primary) / 0.15);
+}
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}

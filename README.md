@@ -111,3 +111,66 @@
 
 - [موفر الهوية OIDC/JWKS](docs/22-OIDC-JWKS-v1.1.md)
 
+
+## منصة ACL — Monorepo
+
+بدأ الانتقال التدريجي إلى بنية تطبيقات موحدة. التطبيقات الجديدة مبنية على Next.js App Router وTailwind CSS ومكونات shadcn/ui المشتركة، مع العربية واتجاه RTL افتراضياً. تبقى واجهة Vite القديمة وحزم Node الحالية محفوظة أثناء نقل الوظائف والتحقق من التكافؤ.
+
+### بنية المستودع
+
+- apps/public-web — الموقع العام للمعجم (المنفذ 3000).
+- apps/console — مساحة عمل التحرير والبحث والمراجعة (المنفذ 3001).
+- apps/super-admin — إدارة المنصة والحوكمة والصلاحيات (المنفذ 3002).
+- apps/api — FastAPI + SQLAlchemy 2 + Alembic (المنفذ 8000).
+- packages/ui — مكونات shadcn/ui المشتركة ورموز التصميم.
+- packages/search — محرك التطبيع والبحث العربي الحالي.
+- packages/api — تكامل API وOIDC القديم، محفوظ أثناء الانتقال.
+- apps/editorial-web — واجهة Vite القديمة، محفوظة أثناء الانتقال.
+
+### المتطلبات
+
+- Node.js 22+
+- pnpm 10+
+- Python 3.11+
+- PostgreSQL 16+ (للتطوير المشترك والنشر؛ SQLite مدعوم للاختبار المحلي)
+
+### تشغيل الواجهات
+
+من جذر المستودع:
+
+~~~bash
+pnpm install
+pnpm dev:public
+pnpm dev:console
+pnpm dev:admin
+~~~
+
+### تشغيل FastAPI
+
+~~~bash
+cd apps/api
+python -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+cp .env.example .env
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+~~~
+
+للتطوير باستخدام PostgreSQL محلياً، شغّل docker compose up -d postgres من جذر المستودع، ثم اضبط DATABASE_URL في apps/api/.env إلى قاعدة التطوير المحلية. SQLite هو الإعداد الافتراضي للاختبارات المحلية.
+
+### التحقق
+
+~~~bash
+pnpm --filter @acl/public-web typecheck
+pnpm --filter @acl/console typecheck
+pnpm --filter @acl/super-admin typecheck
+pnpm --filter @acl/public-web build
+cd apps/api && .venv/bin/pytest -q && .venv/bin/ruff check app tests migrations
+~~~
+
+تُنفّذ ترحيلات Alembic على قواعد محلية/اختبارية فقط. لا تشغّلها على قاعدة مشتركة أو إنتاجية دون مراجعة وخطة ترحيل معتمدة.
+
+### حالة التنفيذ
+
+الواجهات الثلاث لها هياكل Next.js RTL وشاشات أولية ومكونات مشتركة. API يوفّر حالياً فحص الصحة والبحث العام وقراءة المدخل المنشور فقط. المصادقة، RBAC، عزل المستأجرين على مستوى RLS، التحرير والاعتماد الإداري ما زالت مراحل تالية؛ لذلك لا تُفعّل عمليات الكتابة أو الإدارة في الواجهات قبل ربط الهوية والتحقق من الصلاحيات في الخادم. راجع docs/PLATFORM-ARCHITECTURE.md وdocs/agent/ لحالة التنفيذ التفصيلية.

@@ -1,0 +1,25 @@
+{
+  "name": "arabic-comprehensive-lexicon",
+  "version": "0.2.0",
+  "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "dev": "pnpm --parallel --filter './apps/*' dev",
+    "dev:public": "pnpm --filter @acl/public-web dev",
+    "dev:console": "pnpm --filter @acl/console dev",
+    "dev:admin": "pnpm --filter @acl/super-admin dev",
+    "build": "pnpm -r --if-present build",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "dev:api": "cd apps/api && python -m uvicorn app.main:app --reload --port 8000",
+    "api:test": "cd apps/api && python -m pytest",
+    "api:lint": "cd apps/api && python -m ruff check .",
+    "api:migrate": "cd apps/api && python -m alembic upgrade head",
+    "api:migration:check": "cd apps/api && python -m alembic check"
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3"
+  }
+}
