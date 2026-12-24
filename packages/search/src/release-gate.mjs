@@ -51,7 +51,7 @@ export function evaluatePublicReleaseReadiness(manifest) {
   if (!validApproval(manifest.editorialApproval)) {
     blockers.push(blocker("EDITORIAL_APPROVAL_REQUIRED", "editorial release approval is required"));
   }
-  if (!manifest.rightsExclusionReportSha256 ||
+  if (!manifest.qualityReportSha256 || !/^[0-9a-f]{64}$/u.test(manifest.qualityReportSha256)) {\n    blockers.push(blocker("QUALITY_REPORT_REQUIRED", "quality report checksum is required"));\n  }\n  if (!manifest.rightsExclusionReportSha256 ||
       !/^[0-9a-f]{64}$/u.test(manifest.rightsExclusionReportSha256)) {
     blockers.push(blocker("RIGHTS_REPORT_REQUIRED", "rights exclusion report checksum is required"));
   }
