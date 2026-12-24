@@ -15,6 +15,7 @@ on:
       - "db/postgresql/**"
       - "packages/search/**"
       - "packages/api/**"
+      - "apps/editorial-web/**"
       - "docker-compose.search-test.yml"
       - ".github/workflows/postgresql-search-tests.yml"
 
@@ -41,7 +42,9 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save --prefix packages/search pg@8.16.3
-      - name: Build editorial web application\n        run: npm install --prefix apps/editorial-web && npm run build --prefix apps/editorial-web\n      - name: Run PostgreSQL and compiler tests
+      - name: Build editorial web application
+        run: npm install --prefix apps/editorial-web && npm run build --prefix apps/editorial-web
+      - name: Run PostgreSQL and compiler tests
         env:
           ACL_TEST_DATABASE_URL: postgres://acl_test:acl_test_only@localhost:5432/acl_search_test
         run: node --test packages/search/test/*.test.mjs packages/api/test/*.test.mjs
