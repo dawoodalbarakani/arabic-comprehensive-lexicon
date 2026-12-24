@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAclHttpServer } from "../src/server.mjs";
+import example from "../../../examples/noun-entry.json" with { type: "json" };
 
 const ISSUER="https://identity.example.test/";
 function poolWithMembership(found=true){
@@ -14,6 +15,7 @@ function poolWithMembership(found=true){
     if(sql.includes("FROM acl.tenant t")) return {rows:found?[{
       tenant_id:values[0],tenant_key:"tenant-a",principal_id:values[1],
     }]:[]};
+    if(sql.includes("SELECT DISTINCT rp.permission_code")) return {rows:[{permission_code:"entry.create"},{permission_code:"entry.read"}]};
     if(sql.includes("WITH candidates AS")) return {rows:[{
       id:"entry-1",public_id:"ACL-1",matched_text:"كتاب",matched_field:"lemma",score:900,total_count:"1",
     }]};
@@ -132,5 +134,63 @@ test("rejects blank search and invalid pagination as client errors",async()=>{
   }});
   assert.equal(response.status,400);
   assert.equal((await response.json()).error,"ACL_INVALID_SEARCH_QUERY");
+ }finally{await stop(server);}
+});
+
+test("returns 501 when import or export adapter is not configured",async()=>{
+ const pool=poolWithMembership();
+ const server=createAclHttpServer({
+  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,
+  verifyToken:async()=>({iss:ISSUER,sub:"user-1",aud:"acl-api",exp:4102444800}),
+ });
+ const base=await start(server);
+ try{
+  const headers={authorization:"Bearer valid-token","x-acl-tenant-id":"tenant-1"};
+  const exportResponse=await fetch(base+"/v1/export",{headers});
+  assert.equal(exportResponse.status,501);
+  const importResponse=await fetch(base+"/v1/import",{method:"POST",headers:{...headers,"content-type":"application/x-ndjson"},body:"{}\n"});
+  assert.equal(importResponse.status,501);
+ }finally{await stop(server);}
+});
+
+test("exports schema-valid NDJSON through a rights-aware adapter",async()=>{
+ const pool=poolWithMembership();
+ async function* listEntries(){yield example;}
+ const server=createAclHttpServer({
+  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,
+  verifyToken:async()=>({iss:ISSUER,sub:"user-1",aud:"acl-api",exp:4102444800}),
+  exchangeAdapter:{listEntries:async()=>listEntries(),canExport:async()=>true},
+ });
+ const base=await start(server);
+ try{
+  const response=await fetch(base+"/v1/export",{headers:{
+   authorization:"Bearer valid-token","x-acl-tenant-id":"tenant-1",
+  }});
+  assert.equal(response.status,200);
+  assert.match(response.headers.get("content-type")??"",/application\/x-ndjson/u);
+  assert.equal(response.headers.get("x-acl-export-record-count"),"1");
+  const line=await response.text();
+  assert.equal(JSON.parse(line).id,example.id);
+ }finally{await stop(server);}
+});
+
+test("streams NDJSON import through injected persistence adapter",async()=>{
+ const pool=poolWithMembership();
+ const persisted=[];
+ const server=createAclHttpServer({
+  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,
+  verifyToken:async()=>({iss:ISSUER,sub:"user-1",aud:"acl-api",exp:4102444800}),
+  exchangeAdapter:{persistEntry:async(_client,entry,meta)=>{persisted.push({entry,meta});return "created";}},
+ });
+ const base=await start(server);
+ try{
+  const response=await fetch(base+"/v1/import?dryRun=true",{method:"POST",headers:{
+   authorization:"Bearer valid-token","x-acl-tenant-id":"tenant-1","content-type":"application/x-ndjson",
+  },body:JSON.stringify(example)+"\n"});
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.imported,1);
+  assert.equal(persisted[0].entry.editorial.status,"candidate");
+  assert.equal(persisted[0].meta.dryRun,true);
  }finally{await stop(server);}
 });
