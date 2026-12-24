@@ -256,7 +256,17 @@ export function createPostgresExchangeAdapter() {
           [context.tenantId, entry.id],
         );
         if (duplicate.rows.length) throw exchangeError("ACL_DUPLICATE_ENTRY_ID", "entry already exists in this tenant");
-        return { validated: true, status: "candidate", referencesChecked: refs.sourceRows.length + refs.attestationRows.length };
+        await client.query("SAVEPOINT acl_exchange_dry_run");
+        try {
+          await persistRelationalProjection(client, entry, context, refs);
+          await client.query("ROLLBACK TO SAVEPOINT acl_exchange_dry_run");
+          await client.query("RELEASE SAVEPOINT acl_exchange_dry_run");
+          return { validated: true, status: "candidate", referencesChecked: refs.sourceRows.length + refs.attestationRows.length };
+        } catch (error) {
+          await client.query("ROLLBACK TO SAVEPOINT acl_exchange_dry_run");
+          await client.query("RELEASE SAVEPOINT acl_exchange_dry_run");
+          throw error;
+        }
       }
       return persistRelationalProjection(client, entry, context, refs);
     },
