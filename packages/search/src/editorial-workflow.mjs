@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { requirePermission } from "./authorization.mjs";
 import { isTrustedRequestContext } from "./identity/context.mjs";
 
@@ -134,7 +135,6 @@ export async function transitionEditorialStatus(
       updatedAt: new Date(updated.rows[0].updated_at).toISOString(),
       revision: updated.rows[0].version_no,
     };
-    const { createHash } = await import("node:crypto");
     const serialized = JSON.stringify(payload);
     const sha256 = createHash("sha256").update(serialized, "utf8").digest("hex");
     await client.query(
