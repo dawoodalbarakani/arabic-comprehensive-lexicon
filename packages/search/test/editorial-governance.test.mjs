@@ -14,7 +14,7 @@ async function trustedContext(principalId = "reviewer-2") {
     }] }) },
   });
 }
-function mockClient({status="under_review", version=4, submitter="editor-1", firstReviewer="reviewer-2", permission="entry.review"}={}) {
+function mockClient({status="under_review", version=4, submitter="oidc:https://id.example:editor-1", firstReviewer="oidc:https://id.example:reviewer-2", permission="entry.review"}={}) {
   const calls=[];
   const payload={id:"ACL-1",editorial:{status},metadata:{revision:version,updatedAt:"2026-12-24T00:00:00.000Z"}};
   const client={calls,query:async(sql,values)=>{
