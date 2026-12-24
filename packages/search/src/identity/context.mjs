@@ -1,4 +1,4 @@
-const REQUIRED = ["iss", "sub", "aud", "exp"];
+const REQUIRED = ["iss", "sub", "aud", "exp"];\nconst TRUSTED_CONTEXT = Symbol("acl.trusted-request-context");
 
 function fail(message) {
   throw new TypeError(message);
@@ -81,3 +81,4 @@ export async function resolveTrustedRequestContext({
     authenticatedAt: now(),
   });
 }
+\nexport function isTrustedRequestContext(value) {\n  return Boolean(value && typeof value === "object" && value[TRUSTED_CONTEXT] === true);\n}\n
