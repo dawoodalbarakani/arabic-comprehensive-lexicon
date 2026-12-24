@@ -1,4 +1,4 @@
-import { isTrustedRequestContext } from "../identity/context.mjs";
+import { isTrustedRequestContext } from "./identity/context.mjs";
 
 function assertContext(context) {
   if (!isTrustedRequestContext(context)) {
