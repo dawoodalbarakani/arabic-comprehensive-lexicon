@@ -409,6 +409,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     assert.equal(targetImport.status, 200, targetImportText);
     assert.equal(JSON.parse(targetImportText).imported, 1);
 
+    await pool.query("INSERT INTO acl.root(root_text,search_key,language_code,root_type) VALUES ('ك ت ب','كتب','ar','consonantal') ON CONFLICT (language_code,search_key) DO NOTHING");
     await pool.query("INSERT INTO acl.tag(vocabulary,code,label_ar,label_en) VALUES ('domain','education','تعليم','Education') ON CONFLICT (vocabulary,code) DO NOTHING");
     const edited = await fetch(base + "/v1/entries/" + encodeURIComponent(entry.id), {
       method: "PATCH",
