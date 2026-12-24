@@ -1,0 +1,15 @@
+{
+  "datasetId": "ACL-GOLD-SEARCH-SYNTHETIC-1",
+  "datasetVersion": "1.0",
+  "status": "synthetic-fixture-not-benchmark",
+  "queries": [
+    { "query": "كتاب", "relevantIds": ["ACL-LEX-000001"] },
+    { "query": "كُتُب", "relevantIds": ["ACL-LEX-000001"] },
+    { "query": "قلم", "relevantIds": ["ACL-LEX-000002"] }
+  ],
+  "notes": [
+    "All records are illustrative fixtures.",
+    "This dataset must not be cited as evidence of real-world search quality.",
+    "A production gold set requires expert judgments, dialect and era stratification, and adjudication."
+  ]
+}
