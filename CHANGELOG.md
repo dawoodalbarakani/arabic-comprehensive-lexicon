@@ -46,5 +46,6 @@
 
 ## ACL-EDITORIAL-ENRICHMENT v1.0
 - Extend tenant-scoped editorial PATCH to roots, morphology, pronunciations, etymology hypotheses, lexical relations and controlled vocabulary tags.
+- Add backward-compatible optional `formId` to ACL-ENTRY pronunciation records and persist form-specific pronunciation links during import/edit.
 - Preserve ACL-ENTRY schema compatibility by placing non-core root-link metadata under namespaced extensions.
 - Validate tenant ownership of relation targets, source references and form references; preserve optimistic versioning and atomic snapshot/audit updates.
