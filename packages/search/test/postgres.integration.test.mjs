@@ -398,6 +398,17 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     const importedBody = JSON.parse(importText);
     assert.equal(importedBody.imported, 1);
 
+    const relationTarget = structuredClone(example);
+    relationTarget.id = "ACL-POSTGRES-HTTP-RELATION-TARGET";
+    relationTarget.forms[0].id = "ACL-FRM-POSTGRES-HTTP-RELATION-TARGET";
+    relationTarget.senses[0].id = "ACL-SNS-POSTGRES-HTTP-RELATION-TARGET";
+    const targetImport = await fetch(base + "/v1/import", {
+      method: "POST", headers, body: JSON.stringify(relationTarget) + "\n",
+    });
+    const targetImportText = await targetImport.text();
+    assert.equal(targetImport.status, 200, targetImportText);
+    assert.equal(JSON.parse(targetImportText).imported, 1);
+
     await pool.query("INSERT INTO acl.tag(vocabulary,code,label_ar,label_en) VALUES ('domain','education','تعليم','Education') ON CONFLICT (vocabulary,code) DO NOTHING");
     const edited = await fetch(base + "/v1/entries/" + encodeURIComponent(entry.id), {
       method: "PATCH",
@@ -417,6 +428,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
           pronunciations: [{ system: "IPA", value: "/kiˈtaːb/", variety: "الفصحى المعاصرة" }],
           etymologies: [{ classification: "inherited_arabic", certainty: "E3", explanation: "فرضية تحريرية تحتاج إلى مراجعة", sourceIds: [] }],
           tags: [{ vocabulary: "domain", code: "education" }],
+          relations: [{ type: "synonym", targetType: "sense", targetId: relationTarget.senses[0].id, direction: "outgoing", confidence: 0.75, note: "اختبار علاقة دلالية" }],
         },
       }),
     });
@@ -424,7 +436,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     assert.equal(edited.status, 200, editText);
     const editBody = JSON.parse(editText);
     assert.equal(editBody.entry.version_no, 2);
-    assert.deepEqual(editBody.changedFields, ["lemma", "forms", "senses", "roots", "morphology", "pronunciations", "etymologies", "tags", "senseTags"]);
+    assert.deepEqual(editBody.changedFields, ["lemma", "forms", "senses", "roots", "morphology", "pronunciations", "etymologies", "relations", "tags", "senseTags"]);
 
     const exported = await fetch(base + "/v1/export", {
       headers: { authorization: headers.authorization, "x-acl-tenant-id": tenantId },
@@ -448,6 +460,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     assert.equal(exportedEntry.etymologies[0].certainty, "E3");
     assert.deepEqual(exportedEntry.senses[0].domains, ["education"]);
     assert.deepEqual(exportedEntry.extensions.aclEditorialEnrichment.tags, [{ vocabulary: "domain", code: "education" }]);
+    assert.deepEqual(exportedEntry.relations[0], { type: "synonym", targetType: "sense", targetId: relationTarget.senses[0].id, direction: "outgoing", note: "اختبار علاقة دلالية", confidence: 0.75 });
   } finally {
     if (api?.listening) await new Promise((resolve) => api.close(resolve));
     if (jwksServer.listening) await new Promise((resolve) => jwksServer.close(resolve));
