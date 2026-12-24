@@ -21,7 +21,7 @@ import {
   TextArea,
   Theme,
 } from "@carbon/react";
-import { AclApiClient, type AuthAdapter, type EntryDetail, type SearchResult } from "./api";
+import { AclApiClient, type AuthAdapter, type EntryDetail, type ReviewQueueEntry, type SearchResult } from "./api";
 
 type Language = "ar" | "en";
 
@@ -53,6 +53,18 @@ const copy = {
     lemma: "اللفظ",
     field: "حقل المطابقة",
     score: "الترتيب",
+    reviewQueue: "قائمة المراجعة",
+    refreshQueue: "تحديث القائمة",
+    awaitingReview: "بانتظار المراجعة",
+    awaitingArbitration: "بانتظار التحكيم",
+    decision: "قرار المراجع",
+    approve: "اعتماد",
+    changes: "طلب تعديلات",
+    arbitrate: "إحالة للتحكيم",
+    reject: "رفض",
+    submitDecision: "تسجيل القرار",
+    reviewSaved: "تم تسجيل قرار المراجعة",
+    emptyQueue: "لا توجد مداخل بانتظار الإجراء",
   },
   en: {
     workspace: "Editorial workspace",
@@ -81,6 +93,18 @@ const copy = {
     lemma: "Lemma",
     field: "Matched field",
     score: "Score",
+    reviewQueue: "Review queue",
+    refreshQueue: "Refresh queue",
+    awaitingReview: "Awaiting review",
+    awaitingArbitration: "Awaiting arbitration",
+    decision: "Reviewer decision",
+    approve: "Approve",
+    changes: "Request changes",
+    arbitrate: "Escalate to arbitration",
+    reject: "Reject",
+    submitDecision: "Record decision",
+    reviewSaved: "Review decision recorded",
+    emptyQueue: "No entries are awaiting action",
   },
 } as const;
 
@@ -99,6 +123,10 @@ export function App({ auth, apiBaseUrl = "" }: AppProps) {
   const [busy, setBusy] = useState(false);
   const [targetStatus, setTargetStatus] = useState("under_review");
   const [note, setNote] = useState("");
+  const [queue, setQueue] = useState<ReviewQueueEntry[]>([]);
+  const [queueStatus, setQueueStatus] = useState<"under_review" | "under_arbitration">("under_review");
+  const [decision, setDecision] = useState<"approve" | "request_changes" | "arbitrate" | "reject">("approve");
+  const [reviewNote, setReviewNote] = useState("");
   const t = copy[language];
   const api = useMemo(() => auth ? new AclApiClient(apiBaseUrl, auth) : null, [apiBaseUrl, auth]);
 
@@ -140,6 +168,32 @@ export function App({ auth, apiBaseUrl = "" }: AppProps) {
     }
   }
 
+  async function loadQueue(status = queueStatus) {
+    if (!api) { setError(t.configure); return; }
+    setBusy(true); setError("");
+    try {
+      const response = await api.reviewQueue(status);
+      setQueue(response.entries);
+      setQueueStatus(status);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.searchError);
+    } finally { setBusy(false); }
+  }
+
+  async function submitReview(entry: ReviewQueueEntry) {
+    if (!api) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await api.recordReview(entry.public_id, entry.version_no, decision, reviewNote || undefined);
+      setMessage(t.reviewSaved);
+      setReviewNote("");
+      await loadQueue(queueStatus);
+      if (selected?.public_id === entry.public_id) setSelected(await api.getEntry(entry.public_id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.searchError);
+    } finally { setBusy(false); }
+  }
+
   async function applyTransition() {
     if (!api || !selected) return;
     setBusy(true);
@@ -165,6 +219,7 @@ export function App({ auth, apiBaseUrl = "" }: AppProps) {
           <div style={{ marginInlineStart: "auto", display: "flex", alignItems: "center", gap: "0.5rem", paddingInline: "1rem" }}>
             <Button kind={language === "ar" ? "primary" : "tertiary"} size="sm" onClick={() => setLanguage("ar")}>{t.arabic}</Button>
             <Button kind={language === "en" ? "primary" : "tertiary"} size="sm" onClick={() => setLanguage("en")}>{t.english}</Button>
+            <Button kind="tertiary" size="sm" onClick={() => void loadQueue()} disabled={busy}>{t.reviewQueue}</Button>
           </div>
         </Header>
         <Content>
@@ -198,6 +253,38 @@ export function App({ auth, apiBaseUrl = "" }: AppProps) {
                     />
                   </div>
                   <Button kind="primary" onClick={() => void runSearch()} disabled={busy || !query.trim()}>{t.runSearch}</Button>
+                </div>
+              </Layer>
+              <Layer className="acl-review-queue">
+                <h3>{t.reviewQueue}</h3>
+                <div className="acl-queue-toolbar">
+                  <Select id="acl-queue-status" labelText={t.reviewQueue} value={queueStatus} onChange={(event) => void loadQueue(event.currentTarget.value as "under_review" | "under_arbitration")}>
+                    <SelectItem value="under_review" text={t.awaitingReview} />
+                    <SelectItem value="under_arbitration" text={t.awaitingArbitration} />
+                  </Select>
+                  <Button kind="tertiary" size="md" disabled={busy} onClick={() => void loadQueue()}>{t.refreshQueue}</Button>
+                </div>
+                {queue.length === 0 ? <p>{t.emptyQueue}</p> : (
+                  <Table size="lg" aria-label={t.reviewQueue}>
+                    <TableHead><TableRow><TableHeader>{t.lemma}</TableHeader><TableHeader>{t.status}</TableHeader><TableHeader>{t.version}</TableHeader><TableHeader /></TableRow></TableHead>
+                    <TableBody>{queue.map((entry) => <TableRow key={entry.public_id}>
+                      <TableCell>{entry.lemma ?? entry.public_id}</TableCell>
+                      <TableCell><Tag type={entry.editorial_status === "under_arbitration" ? "purple" : "blue"}>{entry.editorial_status}</Tag></TableCell>
+                      <TableCell>{entry.version_no}</TableCell>
+                      <TableCell><Button kind="ghost" size="sm" onClick={() => void openEntry(entry.public_id)}>{entry.public_id}</Button></TableCell>
+                    </TableRow>)}</TableBody>
+                  </Table>
+                )}
+                <div className="acl-review-actions">
+                  <Select id="acl-review-decision" labelText={t.decision} value={decision} onChange={(event) => setDecision(event.currentTarget.value as typeof decision)}>
+                    <SelectItem value="approve" text={t.approve} />
+                    <SelectItem value="request_changes" text={t.changes} />
+                    {queueStatus === "under_review" && <SelectItem value="arbitrate" text={t.arbitrate} />}
+                    <SelectItem value="reject" text={t.reject} />
+                  </Select>
+                  <TextArea id="acl-review-note" labelText={t.note} value={reviewNote} onChange={(event) => setReviewNote(event.currentTarget.value)} rows={2} />
+                  <p>{language === "ar" ? "اختر مدخلاً من القائمة ثم افتحه لمراجعة تفاصيله قبل تسجيل القرار." : "Open an entry from the queue and inspect its details before recording a decision."}</p>
+                  {selected && queue.some((entry) => entry.public_id === selected.public_id) && <Button kind="primary" disabled={busy} onClick={() => void submitReview(queue.find((entry) => entry.public_id === selected.public_id)!)}>{t.submitDecision}</Button>}
                 </div>
               </Layer>
               <div className="acl-results">
@@ -256,11 +343,7 @@ export function App({ auth, apiBaseUrl = "" }: AppProps) {
                           onChange={(event) => setTargetStatus(event.currentTarget.value)}
                         >
                           <SelectItem value="under_review" text="Under review" />
-                          <SelectItem value="under_arbitration" text="Under arbitration" />
-                          <SelectItem value="approved" text="Approved" />
-                          <SelectItem value="published" text="Published" />
-                          <SelectItem value="rejected" text="Rejected" />
-                          <SelectItem value="deprecated" text="Deprecated" />
+
                         </Select>
                       </div>
                       <div style={{ flex: 1, minWidth: "16rem" }}>

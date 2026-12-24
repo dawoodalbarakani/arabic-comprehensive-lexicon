@@ -17,6 +17,20 @@ export interface SearchResponse {
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
 }
 
+export interface ReviewQueueEntry {
+  public_id: string;
+  entry_type: string;
+  editorial_status: "under_review" | "under_arbitration" | "approved" | "revised";
+  version_no: number;
+  updated_at: string;
+  lemma: string | null;
+}
+
+export interface ReviewQueueResponse {
+  status: string;
+  entries: ReviewQueueEntry[];
+}
+
 export interface EntryDetail {
   public_id: string;
   entry_type: string;
@@ -63,6 +77,17 @@ export class AclApiClient {
 
   getEntry(publicId: string): Promise<EntryDetail> {
     return this.request(`/v1/entries/${encodeURIComponent(publicId)}`);
+  }
+
+  reviewQueue(status: "under_review" | "under_arbitration" = "under_review"): Promise<ReviewQueueResponse> {
+    return this.request(`/v1/editorial/queue?status=${encodeURIComponent(status)}`);
+  }
+
+  recordReview(publicId: string, expectedVersion: number, decision: "approve" | "request_changes" | "arbitrate" | "reject", note?: string) {
+    return this.request(`/v1/entries/${encodeURIComponent(publicId)}/reviews`, {
+      method: "POST",
+      body: JSON.stringify({ expectedVersion, decision, note }),
+    });
   }
 
   transition(publicId: string, toStatus: string, expectedVersion: number, note?: string) {
