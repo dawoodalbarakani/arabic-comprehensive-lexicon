@@ -166,29 +166,34 @@ CREATE TABLE acl.entry_source (
 
 -- Deferred invariant: a published entry must have at least one sense.
 CREATE FUNCTION acl.assert_published_entry_has_sense() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $acl$
 DECLARE
+  affected_entry_ids uuid[];
   affected_entry_id uuid;
   current_status text;
 BEGIN
   IF TG_TABLE_NAME = 'lexical_entry' THEN
-    affected_entry_id := NEW.id;
+    affected_entry_ids := ARRAY[NEW.id];
   ELSIF TG_OP = 'DELETE' THEN
-    affected_entry_id := OLD.entry_id;
+    affected_entry_ids := ARRAY[OLD.entry_id];
+  ELSIF TG_OP = 'UPDATE' THEN
+    affected_entry_ids := ARRAY[OLD.entry_id, NEW.entry_id];
   ELSE
-    affected_entry_id := NEW.entry_id;
+    affected_entry_ids := ARRAY[NEW.entry_id];
   END IF;
 
-  SELECT editorial_status INTO current_status
-  FROM acl.lexical_entry WHERE id = affected_entry_id;
+  FOREACH affected_entry_id IN ARRAY affected_entry_ids LOOP
+    SELECT editorial_status INTO current_status
+    FROM acl.lexical_entry WHERE id = affected_entry_id;
 
-  IF current_status = 'published'
-     AND NOT EXISTS (SELECT 1 FROM acl.sense WHERE entry_id = affected_entry_id) THEN
-    RAISE EXCEPTION 'Published ACL entry % must contain at least one sense', affected_entry_id;
-  END IF;
+    IF current_status = 'published'
+       AND NOT EXISTS (SELECT 1 FROM acl.sense WHERE entry_id = affected_entry_id) THEN
+      RAISE EXCEPTION 'Published ACL entry % must contain at least one sense', affected_entry_id;
+    END IF;
+  END LOOP;
   RETURN NULL;
 END;
-$;
+$acl$;
 
 CREATE CONSTRAINT TRIGGER lexical_entry_published_sense_ck
 AFTER INSERT OR UPDATE OF editorial_status ON acl.lexical_entry
