@@ -3,6 +3,7 @@ import { URL } from "node:url";
 import { withTenantTransaction } from "../../search/src/identity/tenant-transaction.mjs";
 import { resolveTrustedRequestContext } from "../../search/src/identity/context.mjs";
 import { searchPostgres } from "../../search/src/postgres.mjs";
+import { requirePermission } from "../../search/src/authorization.mjs";
 import { transitionEditorialStatus } from "../../search/src/editorial-workflow.mjs";
 import { createSource, createAttestation, linkAttestationToSense, updateSourceRights, verifySource, reviewAttestation } from "../../search/src/source-provenance.mjs";
 
@@ -90,6 +91,26 @@ async function handleAuthenticated(req, client, context, url) {
       page, pageSize, filters,
     });
     return { status: 200, body: result };
+  }
+
+  if (req.method === "GET" && url.pathname === "/v1/editorial/queue") {
+    await requirePermission(client, context, "entry.review");
+    const status = url.searchParams.get("status") ?? "under_review";
+    const allowedStatuses = new Set(["under_review", "under_arbitration", "approved", "revised"]);
+    if (!allowedStatuses.has(status)) {
+      return { status: 400, body: { error: "ACL_INVALID_QUEUE_STATUS", message: "status is invalid" } };
+    }
+    const result = await client.query(
+      `SELECT e.public_id, e.entry_type, e.editorial_status, e.version_no,
+              e.updated_at, l.text_original AS lemma
+         FROM acl.lexical_entry e
+         LEFT JOIN acl.lemma l ON l.entry_id=e.id
+        WHERE e.tenant_id=$1 AND e.editorial_status=$2
+        ORDER BY e.updated_at ASC, e.id ASC
+        LIMIT 100`,
+      [context.tenantId, status],
+    );
+    return { status: 200, body: { status, entries: result.rows } };
   }
 
   const entryMatch = /^\/v1\/entries\/([^/]+)$/u.exec(url.pathname);
