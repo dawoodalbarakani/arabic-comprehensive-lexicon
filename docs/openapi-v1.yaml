@@ -155,7 +155,6 @@ paths:
                           sourceForm: { type: string, maxLength: 4000 }
                           sourceIds: { type: array, items: { type: string } }
                           competingHypotheses: { type: array, items: { type: string } }
-                          isPreferred: { type: boolean }
                     relations:
                       type: array
                       maxItems: 100
