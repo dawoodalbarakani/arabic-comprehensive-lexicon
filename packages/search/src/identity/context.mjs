@@ -67,7 +67,7 @@ export async function resolveTrustedRequestContext({
        FROM acl.tenant t
        JOIN acl.tenant_membership m ON m.tenant_id = t.id
        JOIN acl.principal p ON p.id = m.principal_id
-      WHERE t.tenant_key = $1
+      WHERE t.id = $1
         AND t.status = 'active'
         AND m.status = 'active'
         AND p.status = 'active'
