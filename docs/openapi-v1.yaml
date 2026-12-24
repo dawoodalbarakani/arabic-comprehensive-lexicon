@@ -39,6 +39,68 @@ paths:
         "401": { description: Authentication required }
         "403": { description: Active tenant membership required }
   /v1/entries/{publicId}:
+    patch:
+      summary: Optimistically update lexical entry content
+      description: Requires entry.edit. Updates the relational projection, exchange snapshot and append-only audit event in one tenant transaction. Editorial status and publication are not writable here.
+      parameters:
+        - in: header
+          name: x-acl-tenant-id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: publicId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, patch]
+              properties:
+                expectedVersion: { type: integer, minimum: 1 }
+                patch:
+                  type: object
+                  minProperties: 1
+                  properties:
+                    lemma:
+                      type: object
+                      required: [text]
+                      properties:
+                        text: { type: string, minLength: 1, maxLength: 512 }
+                    forms:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: object
+                        required: [id, text, formType]
+                        properties:
+                          id: { type: string, maxLength: 128 }
+                          text: { type: string, minLength: 1, maxLength: 512 }
+                          formType: { type: string, enum: [inflected, derived, orthographic_variant, dialectal_variant, alternate_lemma, other] }
+                          features: { type: object }
+                          register: { type: string, maxLength: 128 }
+                          region: { type: string, maxLength: 128 }
+                    senses:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: object
+                        required: [id, definition]
+                        properties:
+                          id: { type: string, maxLength: 128 }
+                          partOfSpeech: { type: string, maxLength: 64 }
+                          definition:
+                            type: object
+                            minProperties: 1
+                            additionalProperties: { type: string, minLength: 1, maxLength: 10000 }
+      responses:
+        "200": { description: Content updated; new entry version and audit event returned }
+        "400": { description: Invalid patch }
+        "403": { description: entry.edit permission required }
+        "404": { description: Entry or exchange snapshot not found in active tenant }
+        "409": { description: Optimistic version conflict or cross-entry public ID collision }
     get:
       parameters:
         - in: header
