@@ -15,3 +15,5 @@ export { hasPermission, requirePermission, resolveEffectivePermissions } from ".
 export { transitionEditorialStatus } from "./editorial-workflow.mjs";
 
 export { createAttestation, createSource, isSourceExportable, linkAttestationToSense, reviewAttestation, updateSourceRights, verifySource } from "./source-provenance.mjs";
+
+export { AclExchangeError, exportAclEntries, importAclEntries, validateAclEntryV1 } from "./exchange.mjs";
