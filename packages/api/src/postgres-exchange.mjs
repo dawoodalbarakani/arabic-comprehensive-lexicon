@@ -281,8 +281,23 @@ export function createPostgresExchangeAdapter() {
            FROM acl.entry_exchange_payload p
            JOIN acl.lexical_entry e ON e.id=p.entry_id
           WHERE e.tenant_id=$1
+            AND (
+              (e.editorial_status='published' AND e.visibility='public')
+              OR EXISTS (
+                SELECT 1 FROM acl.entry_access_grant g
+                 WHERE g.entry_id=e.id AND g.principal_id=$2 AND g.permission_code='read'
+              )
+              OR EXISTS (
+                SELECT 1
+                  FROM acl.membership_role mr
+                  JOIN acl.role_permission rp
+                    ON rp.tenant_id=mr.tenant_id AND rp.role_id=mr.role_id
+                 WHERE mr.tenant_id=e.tenant_id AND mr.principal_id=$2
+                   AND rp.permission_code='entry.read'
+              )
+            )
           ORDER BY e.public_id ASC`,
-        [context.tenantId],
+        [context.tenantId, context.principalId],
       );
       return (async function* () {
         for (const row of result.rows) {
