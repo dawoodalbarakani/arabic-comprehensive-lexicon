@@ -2,6 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { searchPostgres } from "../src/postgres.mjs";
+import { resolveTrustedRequestContext } from "../src/identity/context.mjs";
+import { withTenantTransaction } from "../src/identity/tenant-transaction.mjs";
+import { importAclEntries, exportAclEntries } from "../src/exchange.mjs";
+import { createPostgresExchangeAdapter } from "../../api/src/postgres-exchange.mjs";
+import example from "../../../examples/noun-entry.json" with { type: "json" };
 
 const databaseUrl = process.env.ACL_TEST_DATABASE_URL;
 const migrationPaths = [
@@ -12,6 +17,7 @@ const migrationPaths = [
   "../../../db/postgresql/005_rls.sql",
   "../../../db/postgresql/006_editorial_workflow.sql",
   "../../../db/postgresql/007_source_provenance.sql",
+  "../../../db/postgresql/008_exchange_payload.sql",
 ];
 
 test("PostgreSQL search enforces visibility and per-principal grants before count/page", {
@@ -243,5 +249,59 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
     throw error;
   } finally {
     await client.end();
+  }
+});
+
+
+test("PostgreSQL exchange adapter performs a tenant-scoped round trip", {
+  skip: !databaseUrl && "Set ACL_TEST_DATABASE_URL to a disposable PostgreSQL database",
+}, async () => {
+  const { default: pg } = await import("pg");
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+  const issuer = "https://acl-exchange-test.example";
+  const subject = "postgres-exchange-integration";
+  const principalId = "oidc:" + issuer + ":" + subject;
+  try {
+    const tenant = await pool.query("SELECT id FROM acl.tenant WHERE tenant_key='acl-default'");
+    const tenantId = tenant.rows[0].id;
+    await pool.query("INSERT INTO acl.principal(id) VALUES ($1) ON CONFLICT DO NOTHING", [principalId]);
+    await pool.query("INSERT INTO acl.tenant_membership(tenant_id,principal_id,status) VALUES ($1,$2,'active') ON CONFLICT (tenant_id,principal_id) DO UPDATE SET status='active'", [tenantId,principalId]);
+    const adapter = createPostgresExchangeAdapter();
+    await withTenantTransaction(pool,{tenantId,principalId},async(client)=>{
+      const context = await resolveTrustedRequestContext({
+        token:"fixture",tenantId,issuer,audience:"acl-exchange-test",now:()=>1000,
+        verifyToken:async()=>({iss:issuer,sub:subject,aud:"acl-exchange-test",exp:4102444800}),client
+      });
+      const entry = structuredClone(example);
+      entry.id = "ACL-POSTGRES-EXCHANGE-ROUNDTRIP";
+      const dry = await importAclEntries((async function*(){yield JSON.stringify(entry);})(),{
+        context,dryRun:true,persistEntry:(value,meta)=>adapter.persistEntry(client,value,meta)
+      });
+      assert.equal(dry.imported,1);
+      const count = await client.query("SELECT count(*)::int AS n FROM acl.lexical_entry WHERE tenant_id=$1 AND public_id=$2",[tenantId,entry.id]);
+      assert.equal(count.rows[0].n,0);
+      const imported = await importAclEntries((async function*(){yield JSON.stringify(entry);})(),{
+        context,persistEntry:(value,meta)=>adapter.persistEntry(client,value,meta)
+      });
+      assert.equal(imported.imported,1);
+      const iterator = await adapter.listEntries(client,context);
+      const exported=[];
+      for await (const value of iterator) if(value.id===entry.id) exported.push(value);
+      assert.equal(exported.length,1);
+      assert.equal(exported[0].editorial.status,"candidate");
+      assert.equal(exported[0].senses[0].status,"draft");
+      assert.equal(exported[0].lemma.text,entry.lemma.text);
+      let manifest;
+      const chunks=[];
+      for await(const line of exportAclEntries((async function*(){yield exported[0];})(),{
+        canExport:(value)=>adapter.canExport(client,context,value),
+        onManifest:async(value)=>{manifest=value;}
+      })) chunks.push(line);
+      assert.equal(chunks.length,1);
+      assert.equal(manifest.recordCount,1);
+      assert.equal(manifest.sha256.length,64);
+    });
+  } finally {
+    await pool.end();
   }
 });
