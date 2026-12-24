@@ -385,6 +385,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     entry.id = "ACL-POSTGRES-HTTP-EXCHANGE";
     entry.forms[0].id = "ACL-FRM-POSTGRES-HTTP";
     entry.senses[0].id = "ACL-SNS-POSTGRES-HTTP";
+    entry.pronunciations[0].formId = entry.forms[0].id;
     const headers = {
       authorization: "Bearer " + token,
       "x-acl-tenant-id": tenantId,
@@ -426,7 +427,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
           senses: [{ id: entry.senses[0].id, definition: { ar: "تعريف تحريري محدث", en: "An edited definition" }, domains: ["education"] }],
           roots: [{ text: "ك ت ب", rootType: "consonantal", relationType: "root_of", confidence: 0.95, certainty: "E2" }],
           morphology: [{ analysisType: "root_pattern", root: "ك ت ب", pattern: "فِعال", confidence: 0.9 }],
-          pronunciations: [{ system: "IPA", value: "/kiˈtaːb/", variety: "الفصحى المعاصرة" }],
+          pronunciations: [{ system: "IPA", value: "/kiˈtaːb/", variety: "الفصحى المعاصرة", formId: entry.forms[0].id }],
           etymologies: [{ classification: "inherited_arabic", certainty: "E3", explanation: "فرضية تحريرية تحتاج إلى مراجعة", sourceIds: [] }],
           tags: [{ vocabulary: "domain", code: "education" }],
           relations: [{ type: "synonym", targetType: "sense", targetId: relationTarget.senses[0].id, direction: "outgoing", confidence: 0.75, note: "اختبار علاقة دلالية" }],
@@ -458,6 +459,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     assert.equal(exportedEntry.roots, undefined, "root links are stored in the namespaced extension, not as a non-schema top-level field");
     assert.equal(exportedEntry.morphology[0].root, "ك ت ب");
     assert.equal(exportedEntry.pronunciations[0].value, "/kiˈtaːb/");
+    assert.equal(exportedEntry.pronunciations[0].formId, entry.forms[0].id);
     assert.equal(exportedEntry.etymologies[0].certainty, "E3");
     assert.deepEqual(exportedEntry.senses[0].domains, ["education"]);
     assert.deepEqual(exportedEntry.extensions.aclEditorialEnrichment.tags, [{ vocabulary: "domain", code: "education" }]);
