@@ -1,4 +1,5 @@
 const REQUIRED = ["iss", "sub", "aud", "exp"];
+const TRUSTED_CONTEXT = Symbol("acl.trusted-request-context");
 
 function fail(message) {
   throw new TypeError(message);
@@ -83,6 +84,7 @@ export async function resolveTrustedRequestContext({
 
   const row = membership.rows[0];
   return Object.freeze({
+    [TRUSTED_CONTEXT]: true,
     principalId: row.principal_id,
     tenantId: row.tenant_id,
     tenantKey: row.tenant_key,
@@ -92,4 +94,8 @@ export async function resolveTrustedRequestContext({
       (typeof claims.scope === "string" ? claims.scope.trim().split(" ").filter(Boolean) : [])),
     authenticatedAt: now(),
   });
+}
+
+export function isTrustedRequestContext(value) {
+  return Boolean(value && typeof value === "object" && value[TRUSTED_CONTEXT] === true);
 }

@@ -9,3 +9,5 @@ export { buildPostgresSearchQuery, searchPostgres } from "./postgres.mjs";
 
 export { resolveTrustedRequestContext } from "./identity/context.mjs";
 export { withTenantTransaction } from "./identity/tenant-transaction.mjs";
+
+export { hasPermission, requirePermission, resolveEffectivePermissions } from "./authorization.mjs";

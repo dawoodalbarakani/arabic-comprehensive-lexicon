@@ -164,6 +164,31 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
     );
     assert.equal(resolved.rows[0].n, 1);
 
+    const rolePrincipal = "oidc:https://id.example:role-search";
+    await client.query("INSERT INTO acl.principal(id) VALUES ($1)", [rolePrincipal]);
+    await client.query(
+      "INSERT INTO acl.tenant_membership(tenant_id, principal_id, status) VALUES ($1,$2,'active')",
+      [defaultTenantId, rolePrincipal],
+    );
+    const searchRole = await client.query(
+      "INSERT INTO acl.role_definition(tenant_id, role_key, label_ar) VALUES ($1,'searcher','باحث') RETURNING id",
+      [defaultTenantId],
+    );
+    await client.query(
+      "INSERT INTO acl.role_permission(tenant_id, role_id, permission_code) VALUES ($1,$2,'entry.search')",
+      [defaultTenantId, searchRole.rows[0].id],
+    );
+    await client.query(
+      "INSERT INTO acl.membership_role(tenant_id, principal_id, role_id) VALUES ($1,$2,$3)",
+      [defaultTenantId, rolePrincipal, searchRole.rows[0].id],
+    );
+    const roleSearch = await searchPostgres(client, "كتاب", {
+      access: { principalId: rolePrincipal, tenantId: defaultTenantIdForSearch },
+    });
+    assert.equal(roleSearch.pagination.total, 3);
+    assert.ok(roleSearch.results.some((row) => row.public_id === "ACL-SEC-IT-1"));
+
+
     const tenantB = await client.query(
       "SELECT id FROM acl.tenant WHERE tenant_key='acl-test-tenant-b'",
     );

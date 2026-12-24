@@ -29,6 +29,7 @@
 15. [سياسات PostgreSQL RLS](docs/13-POSTGRESQL-RLS-v1.0.md)
 16. [ترحيل الهوية والمستأجرين](db/postgresql/004_identity_tenancy.sql)
 17. [ترحيل RLS](db/postgresql/005_rls.sql)
+18. [محرك الصلاحيات](docs/14-AUTHORIZATION-v1.0.md)
 14. [ترحيل الهوية والمستأجرين](db/postgresql/004_identity_tenancy.sql)
 
 ## مبادئ غير قابلة للتفاوض
