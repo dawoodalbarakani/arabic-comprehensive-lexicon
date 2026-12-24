@@ -49,3 +49,10 @@
 - Add backward-compatible optional `formId` to ACL-ENTRY pronunciation records and persist form-specific pronunciation links during import/edit.
 - Preserve ACL-ENTRY schema compatibility by placing non-core root-link metadata under namespaced extensions.
 - Validate tenant ownership of relation targets, source references and form references; preserve optimistic versioning and atomic snapshot/audit updates.
+
+ 
+## ACL-EDITORIAL-GOVERNANCE v2.0
+- Add tenant-isolated review cycles and append-only human review decisions with maker-checker enforcement.
+- Require a distinct arbitrator from both the submitter and first reviewer.
+- Synchronize review decisions, editorial state, ACL-ENTRY JSONB payload, SHA-256 digest and audit event atomically.
+- Add immutable publication snapshot storage with tenant RLS and database mutation protection.

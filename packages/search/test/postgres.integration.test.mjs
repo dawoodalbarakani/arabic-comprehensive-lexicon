@@ -21,6 +21,7 @@ const migrationPaths = [
   "../../../db/postgresql/006_editorial_workflow.sql",
   "../../../db/postgresql/007_source_provenance.sql",
   "../../../db/postgresql/008_exchange_payload.sql",
+  "../../../db/postgresql/009_editorial_governance.sql",
 ];
 
 test("PostgreSQL search enforces visibility and per-principal grants before count/page", {
@@ -37,6 +38,12 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
       "SELECT to_regclass('acl.entry_access_grant_principal_permission_idx') AS grant_idx",
     );
     assert.ok(indexes.rows[0].grant_idx);
+    const governanceTables = await client.query(
+      "SELECT to_regclass('acl.editorial_review_cycle') AS review_cycle, to_regclass('acl.editorial_review_decision') AS review_decision, to_regclass('acl.editorial_publication_snapshot') AS publication_snapshot",
+    );
+    assert.ok(governanceTables.rows[0].review_cycle);
+    assert.ok(governanceTables.rows[0].review_decision);
+    assert.ok(governanceTables.rows[0].publication_snapshot);
 
     await client.query("BEGIN");
     const rows = await client.query(`

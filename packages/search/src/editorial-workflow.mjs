@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { requirePermission } from "./authorization.mjs";
 import { isTrustedRequestContext } from "./identity/context.mjs";
 
@@ -6,17 +7,9 @@ const TRANSITIONS = Object.freeze({
   candidate: Object.freeze({ under_research: "entry.edit" }),
   under_research: Object.freeze({ draft: "entry.edit" }),
   draft: Object.freeze({ under_review: "entry.edit" }),
-  under_review: Object.freeze({
-    draft: "entry.edit",
-    under_arbitration: "entry.review",
-    approved: "entry.review",
-    rejected: "entry.review",
-  }),
-  under_arbitration: Object.freeze({
-    under_review: "entry.review",
-    approved: "entry.review",
-    rejected: "entry.review",
-  }),
+  // Human review decisions are recorded only through the dedicated reviews API.
+  under_review: Object.freeze({}),
+  under_arbitration: Object.freeze({}),
   approved: Object.freeze({
     draft: "entry.edit",
     published: "entry.publish",
@@ -114,6 +107,46 @@ export async function transitionEditorialStatus(
     error.code = "ACL_VERSION_CONFLICT";
     error.statusCode = 409;
     throw error;
+  }
+
+  if (targetStatus === "under_review") {
+    await client.query(
+      `INSERT INTO acl.editorial_review_cycle(entry_id, submitted_by, submitted_version)
+       VALUES ($1,$2,$3)`,
+      [current.id, context.principalId, updated.rows[0].version_no],
+    );
+  }
+
+  if (targetStatus === "published") {
+    const snapshotResult = await client.query(
+      "SELECT payload FROM acl.entry_exchange_payload WHERE entry_id=$1 FOR UPDATE",
+      [current.id],
+    );
+    if (snapshotResult.rows.length !== 1) {
+      const error = new Error("entry exchange payload not found");
+      error.code = "ACL_ENTRY_NOT_FOUND";
+      error.statusCode = 404;
+      throw error;
+    }
+    const payload = structuredClone(snapshotResult.rows[0].payload);
+    payload.editorial = { ...payload.editorial, status: "published" };
+    payload.metadata = {
+      ...payload.metadata,
+      updatedAt: new Date(updated.rows[0].updated_at).toISOString(),
+      revision: updated.rows[0].version_no,
+    };
+    const serialized = JSON.stringify(payload);
+    const sha256 = createHash("sha256").update(serialized, "utf8").digest("hex");
+    await client.query(
+      "UPDATE acl.entry_exchange_payload SET payload=$1::jsonb,payload_sha256=$2,updated_at=now() WHERE entry_id=$3",
+      [serialized, sha256, current.id],
+    );
+    await client.query(
+      `INSERT INTO acl.editorial_publication_snapshot
+         (entry_id,version_no,schema_version,payload,payload_sha256,published_by)
+       VALUES ($1,$2,'1.0',$3::jsonb,$4,$5)`,
+      [current.id, updated.rows[0].version_no, serialized, sha256, context.principalId],
+    );
   }
 
   const event = await client.query(
