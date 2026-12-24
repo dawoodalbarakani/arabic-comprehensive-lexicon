@@ -24,7 +24,7 @@ function clientWithPermission(permission = "entry.edit", version = 1, status = "
       return { rows: [{ id: "entry-id", public_id: "ACL-1", editorial_status: status, version_no: version }] };
     }
     if (sql.includes("UPDATE acl.lexical_entry")) {
-      return { rows: [{ id: "entry-id", public_id: "ACL-1", editorial_status: values[0], version_no: version + 1, updated_at: "now" }] };
+      return { rows: [{ id: "entry-id", public_id: "ACL-1", editorial_status: values[0], version_no: version + 1, updated_at: "2026-12-24T01:00:00.000Z" }] };
     }
     if (sql.includes("SELECT payload FROM acl.entry_exchange_payload")) {
       return { rows: [{ payload: { id: "ACL-1", editorial: { status: "approved" }, metadata: { revision: version } } }] };
