@@ -4,7 +4,7 @@ import addFormats from "ajv-formats";
 import schema from "../../../schemas/acl-entry.schema.json" with { type: "json" };
 import { isTrustedRequestContext } from "./identity/context.mjs";
 
-const ajv = new Ajv2020({ allErrors: true, strict: true });
+const ajv = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true });
 addFormats(ajv);
 const validateEntry = ajv.compile(schema);
 
