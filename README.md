@@ -80,3 +80,6 @@
 - [مجموعة اختبار البحث الاصطناعية](tests/quality/gold-search.json)
 
 - [واجهة التحرير](docs/20-EDITORIAL-UI-v1.0.md)
+
+- [سياسة الإصدار العام والترخيص](docs/21-PUBLIC-RELEASE-LICENSING-v1.0.md)
+- [قائمة جاهزية الإصدار](docs/RELEASE-READINESS-CHECKLIST.md)
