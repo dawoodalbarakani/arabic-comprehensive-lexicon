@@ -8,6 +8,7 @@ const migrationPaths = [
   "../../../db/postgresql/001_initial_schema.sql",
   "../../../db/postgresql/002_search_indexes.sql",
   "../../../db/postgresql/003_search_security.sql",
+  "../../../db/postgresql/004_identity_tenancy.sql",
 ];
 
 test("PostgreSQL search enforces visibility and per-principal grants before count/page", {
@@ -68,6 +69,62 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
     assert.equal(page.pagination.total, 1);
     assert.equal(page.results.length, 0);
 
+
+    const tenantRows = await client.query(
+      "SELECT id FROM acl.tenant WHERE tenant_key = 'acl-default'",
+    );
+    assert.equal(tenantRows.rows.length, 1);
+    const defaultTenantId = tenantRows.rows[0].id;
+    const legacyTenantRows = await client.query(
+      "SELECT count(*)::int AS n FROM acl.lexical_entry WHERE tenant_id = $1",
+      [defaultTenantId],
+    );
+    assert.equal(legacyTenantRows.rows[0].n, 4);
+
+    await client.query(
+      "INSERT INTO acl.tenant(tenant_key, display_name) VALUES ('acl-test-tenant-b','Tenant B')",
+    );
+    await client.query("INSERT INTO acl.principal(id) VALUES ('acl-identity-test-user')");
+    await client.query(
+      "INSERT INTO acl.tenant_membership(tenant_id, principal_id, status) VALUES ($1,'acl-identity-test-user','active')",
+      [defaultTenantId],
+    );
+    const role = await client.query(
+      "INSERT INTO acl.role_definition(tenant_id, role_key, label_ar, label_en) VALUES ($1,'editor','محرر','Editor') RETURNING id",
+      [defaultTenantId],
+    );
+    await client.query(
+      "INSERT INTO acl.role_permission(tenant_id, role_id, permission_code) VALUES ($1,$2,'entry.edit')",
+      [defaultTenantId, role.rows[0].id],
+    );
+    await client.query(
+      "INSERT INTO acl.membership_role(tenant_id, principal_id, role_id) VALUES ($1,'acl-identity-test-user',$2)",
+      [defaultTenantId, role.rows[0].id],
+    );
+    const resolved = await client.query(
+      "SELECT count(*)::int AS n FROM acl.membership_role mr JOIN acl.role_permission rp ON rp.tenant_id=mr.tenant_id AND rp.role_id=mr.role_id WHERE mr.tenant_id=$1 AND mr.principal_id='acl-identity-test-user' AND rp.permission_code='entry.edit'",
+      [defaultTenantId],
+    );
+    assert.equal(resolved.rows[0].n, 1);
+
+    const tenantB = await client.query(
+      "SELECT id FROM acl.tenant WHERE tenant_key='acl-test-tenant-b'",
+    );
+    await assert.rejects(
+      client.query(
+        "INSERT INTO acl.membership_role(tenant_id, principal_id, role_id) VALUES ($1,'acl-identity-test-user',$2)",
+        [defaultTenantId, role.rows[0].id],
+      ).then(async () => {
+        const crossTenantRole = await client.query(
+          "INSERT INTO acl.role_definition(tenant_id, role_key, label_ar) VALUES ($1,'foreign','دور') RETURNING id",
+          [tenantB.rows[0].id],
+        );
+        return client.query(
+          "INSERT INTO acl.membership_role(tenant_id, principal_id, role_id) VALUES ($1,'acl-identity-test-user',$2)",
+          [defaultTenantId, crossTenantRole.rows[0].id],
+        );
+      }),
+    );
     await client.query("ROLLBACK");
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch {}
