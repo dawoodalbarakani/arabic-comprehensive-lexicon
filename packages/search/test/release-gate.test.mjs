@@ -4,7 +4,7 @@ import { assertPublicReleaseReady, evaluatePublicReleaseReadiness } from "../src
 
 function approval(){return {approvedBy:"editorial-board",approvedAt:"2026-12-24T00:00:00Z",evidenceRef:"ACL-DECISION-001"};}
 function readyManifest(){
- const license=()=>({identifier:"LicenseRef-Decision-Pending",...approval()});
+ const license=()=>({identifier:"LicenseRef-Test-Approved",...approval()});
  return {
   releaseVersion:"1.0.0",
   corpusSnapshotSha256:"a".repeat(64),
@@ -14,7 +14,7 @@ function readyManifest(){
   sourceRightsSummary:{unknown:0,restricted:0},
   legalReview:approval(),
   editorialApproval:approval(),
-  rightsExclusionReportSha256:"b".repeat(64),
+  rightsExclusionReportSha256:"b".repeat(64),\n  qualityReportSha256:"c".repeat(64),
  };
 }
 
@@ -33,7 +33,7 @@ test("requires separate approved license decisions for all scopes",()=>{
  assert.ok(result.blockers.some((item)=>item.code==="LICENSE_UNDECIDED"));
 });
 
-test("blocks unknown and restricted source rights",()=>{
+test("requires a source-rights summary and blocks unresolved rights",()=>{\n const missing=readyManifest();delete missing.sourceRightsSummary;\n assert.ok(evaluatePublicReleaseReadiness(missing).blockers.some((item)=>item.code==="SOURCE_RIGHTS_SUMMARY_REQUIRED"));
  const manifest=readyManifest();
  manifest.sourceRightsSummary.unknown=2;
  const result=evaluatePublicReleaseReadiness(manifest);
