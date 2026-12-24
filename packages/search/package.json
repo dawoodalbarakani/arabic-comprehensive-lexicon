@@ -1,16 +1,20 @@
 {
   "name": "@acl/search",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Draft Arabic lexicon search and normalization engine",
+  "description": "Draft Arabic lexicon search and normalization engine with PostgreSQL adapter",
   "engines": {
     "node": ">=20"
   },
   "exports": {
-    ".": "./src/index.mjs"
+    ".": "./src/index.mjs",
+    "./postgres": "./src/postgres.mjs"
   },
   "scripts": {
     "test": "node --test"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
   }
 }
