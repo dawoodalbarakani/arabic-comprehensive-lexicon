@@ -345,7 +345,9 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
   });
   let api;
   try {
-    const tenant = await pool.query("SELECT id FROM acl.tenant WHERE tenant_key='acl-default'");
+    const tenant = await pool.query(
+      "INSERT INTO acl.tenant(tenant_key,display_name) VALUES ('acl-exchange-http-test','HTTP exchange test tenant') RETURNING id",
+    );
     const tenantId = tenant.rows[0].id;
     await pool.query("INSERT INTO acl.principal(id) VALUES ($1) ON CONFLICT DO NOTHING", [principalId]);
     await pool.query("INSERT INTO acl.tenant_membership(tenant_id,principal_id,status) VALUES ($1,$2,'active') ON CONFLICT (tenant_id,principal_id) DO UPDATE SET status='active'", [tenantId,principalId]);
