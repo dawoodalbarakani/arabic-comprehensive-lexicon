@@ -103,21 +103,18 @@ async function persistRelationalProjection(client, entry, context, refs) {
     let rootId = null;
     if (analysis.root) {
       const root = await client.query(
-        `INSERT INTO acl.root(root_text, search_key, language_code)
-         VALUES ($1,$2,'ar')
-         ON CONFLICT (language_code, search_key) DO UPDATE SET root_text=EXCLUDED.root_text
-         RETURNING id`,
-        [analysis.root, normalizeStrict(analysis.root)],
+        "SELECT id FROM acl.root WHERE language_code='ar' AND search_key=$1",
+        [normalizeStrict(analysis.root)],
       );
-      rootId = root.rows[0].id;
+      rootId = root.rows[0]?.id ?? null;
     }
     await client.query(
       `INSERT INTO acl.morphology_analysis
          (entry_id, analysis_type, root_id, pattern_text, features, clitics, confidence, source_note)
        VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)`,
       [entryId, analysis.analysisType, rootId, analysis.pattern ?? null,
-        JSON.stringify({ ...(analysis.features ?? {}), aclSourceIds: analysis.sourceIds ?? [] }),
-        JSON.stringify(analysis.clitics ?? []), analysis.confidence ?? null, null],
+        JSON.stringify({ ...(analysis.features ?? {}), aclRootText: analysis.root ?? null, aclSourceIds: analysis.sourceIds ?? [] }),
+        JSON.stringify(analysis.clitics ?? []), analysis.confidence ?? null, analysis.root ?? null],
     );
   }
 
