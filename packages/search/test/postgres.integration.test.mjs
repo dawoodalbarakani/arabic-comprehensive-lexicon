@@ -398,6 +398,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     const importedBody = JSON.parse(importText);
     assert.equal(importedBody.imported, 1);
 
+    await pool.query("INSERT INTO acl.tag(vocabulary,code,label_ar,label_en) VALUES ('domain','education','تعليم','Education') ON CONFLICT (vocabulary,code) DO NOTHING");
     const edited = await fetch(base + "/v1/entries/" + encodeURIComponent(entry.id), {
       method: "PATCH",
       headers: {
@@ -410,7 +411,12 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
         patch: {
           lemma: { text: "كِتاب المُحرر" },
           forms: [{ id: entry.forms[0].id, text: "كُتُب مُحررة", formType: "inflected", features: { number: "plural" } }],
-          senses: [{ id: entry.senses[0].id, definition: { ar: "تعريف تحريري محدث", en: "An edited definition" } }],
+          senses: [{ id: entry.senses[0].id, definition: { ar: "تعريف تحريري محدث", en: "An edited definition" }, domains: ["education"] }],
+          roots: [{ text: "ك ت ب", rootType: "consonantal", relationType: "root_of", confidence: 0.95, certainty: "E2" }],
+          morphology: [{ analysisType: "root_pattern", root: "ك ت ب", pattern: "فِعال", confidence: 0.9 }],
+          pronunciations: [{ system: "IPA", value: "/kiˈtaːb/", variety: "الفصحى المعاصرة" }],
+          etymologies: [{ classification: "inherited_arabic", certainty: "E3", explanation: "فرضية تحريرية تحتاج إلى مراجعة", sourceIds: [] }],
+          tags: [{ vocabulary: "domain", code: "education" }],
         },
       }),
     });
@@ -418,7 +424,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     assert.equal(edited.status, 200, editText);
     const editBody = JSON.parse(editText);
     assert.equal(editBody.entry.version_no, 2);
-    assert.deepEqual(editBody.changedFields, ["lemma", "forms", "senses"]);
+    assert.deepEqual(editBody.changedFields, ["lemma", "forms", "senses", "roots", "morphology", "pronunciations", "etymologies", "tags", "senseTags"]);
 
     const exported = await fetch(base + "/v1/export", {
       headers: { authorization: headers.authorization, "x-acl-tenant-id": tenantId },
@@ -436,6 +442,12 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     assert.equal(exportedEntry.senses[0].definition.ar, "تعريف تحريري محدث");
     assert.equal(exportedEntry.senses[0].definition.en, "An edited definition");
     assert.equal(exportedEntry.metadata.revision, 2);
+    assert.equal(exportedEntry.roots, undefined, "root links are stored in the namespaced extension, not as a non-schema top-level field");
+    assert.equal(exportedEntry.morphology[0].root, "ك ت ب");
+    assert.equal(exportedEntry.pronunciations[0].value, "/kiˈtaːb/");
+    assert.equal(exportedEntry.etymologies[0].certainty, "E3");
+    assert.deepEqual(exportedEntry.senses[0].domains, ["education"]);
+    assert.deepEqual(exportedEntry.extensions.aclEditorialEnrichment.tags, [{ vocabulary: "domain", code: "education" }]);
   } finally {
     if (api?.listening) await new Promise((resolve) => api.close(resolve));
     if (jwksServer.listening) await new Promise((resolve) => jwksServer.close(resolve));
