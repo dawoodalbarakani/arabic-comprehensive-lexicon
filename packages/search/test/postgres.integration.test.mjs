@@ -366,7 +366,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
       "INSERT INTO acl.role_definition(tenant_id,role_key,label_ar) VALUES ($1,'exchange-api-integration','اختبار التبادل') RETURNING id",
       [tenantId],
     );
-    await pool.query("INSERT INTO acl.role_permission(tenant_id,role_id,permission_code) VALUES ($1,$2,'entry.create'),($1,$2,'entry.read')", [tenantId,role.rows[0].id]);
+    await pool.query("INSERT INTO acl.role_permission(tenant_id,role_id,permission_code) VALUES ($1,$2,'entry.create'),($1,$2,'entry.read'),($1,$2,'entry.edit')", [tenantId,role.rows[0].id]);
     await pool.query("INSERT INTO acl.membership_role(tenant_id,principal_id,role_id) VALUES ($1,$2,$3)", [tenantId,principalId,role.rows[0].id]);
 
     await new Promise((resolve) => jwksServer.listen(0, "127.0.0.1", resolve));
@@ -398,6 +398,28 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     const importedBody = JSON.parse(importText);
     assert.equal(importedBody.imported, 1);
 
+    const edited = await fetch(base + "/v1/entries/" + encodeURIComponent(entry.id), {
+      method: "PATCH",
+      headers: {
+        authorization: headers.authorization,
+        "x-acl-tenant-id": tenantId,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        expectedVersion: 1,
+        patch: {
+          lemma: { text: "كِتاب المُحرر" },
+          forms: [{ id: entry.forms[0].id, text: "كُتُب مُحررة", formType: "inflected", features: { number: "plural" } }],
+          senses: [{ id: entry.senses[0].id, definition: { ar: "تعريف تحريري محدث", en: "An edited definition" } }],
+        },
+      }),
+    });
+    const editText = await edited.text();
+    assert.equal(edited.status, 200, editText);
+    const editBody = JSON.parse(editText);
+    assert.equal(editBody.entry.version_no, 2);
+    assert.deepEqual(editBody.changedFields, ["lemma", "forms", "senses"]);
+
     const exported = await fetch(base + "/v1/export", {
       headers: { authorization: headers.authorization, "x-acl-tenant-id": tenantId },
     });
@@ -409,6 +431,11 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     assert.ok(exportedEntry);
     assert.equal(exportedEntry.editorial.status, "candidate");
     assert.equal(exportedEntry.senses[0].status, "draft");
+    assert.equal(exportedEntry.lemma.text, "كِتاب المُحرر");
+    assert.equal(exportedEntry.forms[0].text, "كُتُب مُحررة");
+    assert.equal(exportedEntry.senses[0].definition.ar, "تعريف تحريري محدث");
+    assert.equal(exportedEntry.senses[0].definition.en, "An edited definition");
+    assert.equal(exportedEntry.metadata.revision, 2);
   } finally {
     if (api?.listening) await new Promise((resolve) => api.close(resolve));
     if (jwksServer.listening) await new Promise((resolve) => jwksServer.close(resolve));
