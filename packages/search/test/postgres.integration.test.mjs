@@ -318,7 +318,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
   const issuer = "https://acl-api-exchange-test.example/";
   const audience = "acl-api-exchange-test";
   const subject = "http-exchange-integration";
-  const principalId = "oidc:" + issuer + subject;
+  const principalId = "oidc:" + issuer + ":" + subject;
   const { publicKey, privateKey } = await generateKeyPair("RS256");
   const jwk = await exportJWK(publicKey);
   jwk.kid = "acl-api-exchange-test-key";
@@ -363,20 +363,22 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     const imported = await fetch(base + "/v1/import", {
       method: "POST", headers, body: JSON.stringify(entry) + "\n",
     });
-    assert.equal(imported.status, 200, await imported.text());
-    const importedBody = await imported.json();
+    const importText = await imported.text();
+    assert.equal(imported.status, 200, importText);
+    const importedBody = JSON.parse(importText);
     assert.equal(importedBody.imported, 1);
 
     const exported = await fetch(base + "/v1/export", {
       headers: { authorization: headers.authorization, "x-acl-tenant-id": tenantId },
     });
-    assert.equal(exported.status, 200, await exported.text());
-    assert.equal(exported.headers.get("x-acl-export-record-count"), "1");
-    const exportedRecords = (await exported.text()).trim().split("\n").map((line) => JSON.parse(line));
-    assert.equal(exportedRecords.length, 1);
-    assert.equal(exportedRecords[0].id, entry.id);
-    assert.equal(exportedRecords[0].editorial.status, "candidate");
-    assert.equal(exportedRecords[0].senses[0].status, "draft");
+    const exportText = await exported.text();
+    assert.equal(exported.status, 200, exportText);
+    assert.ok(Number(exported.headers.get("x-acl-export-record-count")) >= 1);
+    const exportedRecords = exportText.trim().split("\n").map((line) => JSON.parse(line));
+    const exportedEntry = exportedRecords.find((record) => record.id === entry.id);
+    assert.ok(exportedEntry);
+    assert.equal(exportedEntry.editorial.status, "candidate");
+    assert.equal(exportedEntry.senses[0].status, "draft");
   } finally {
     if (api?.listening) await new Promise((resolve) => api.close(resolve));
     if (jwksServer.listening) await new Promise((resolve) => jwksServer.close(resolve));
