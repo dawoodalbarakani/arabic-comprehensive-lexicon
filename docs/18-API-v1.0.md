@@ -23,7 +23,8 @@
 | GET | `/healthz` | عام |
 | GET | `/v1/search?q=...` | عضوية نشطة؛ نتائج مقيدة وفق grants/RBAC |
 | GET | `/v1/entries/{publicId}` | مدخل عام منشور أو read grant / `entry.read` |
-| PATCH | `/v1/entries/{publicId}` | `entry.edit` مع expectedVersion |\n| POST | `/v1/entries/{publicId}/transitions` | حسب انتقال التحرير |
+| PATCH | `/v1/entries/{publicId}` | `entry.edit` مع expectedVersion |
+| POST | `/v1/entries/{publicId}/transitions` | حسب انتقال التحرير |
 | POST | `/v1/sources` | `source.manage` |
 | PATCH | `/v1/sources/{id}/rights` | `source.manage` |
 | POST | `/v1/sources/{id}/verify` | `source.manage` |
