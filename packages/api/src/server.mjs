@@ -5,6 +5,7 @@ import { resolveTrustedRequestContext } from "../../search/src/identity/context.
 import { searchPostgres } from "../../search/src/postgres.mjs";
 import { requirePermission } from "../../search/src/authorization.mjs";
 import { exportAclEntries, importAclEntries } from "../../search/src/exchange.mjs";
+import { createOidcVerifier } from "./oidc.mjs";
 import { transitionEditorialStatus } from "../../search/src/editorial-workflow.mjs";
 import { createSource, createAttestation, linkAttestationToSense, updateSourceRights, verifySource, reviewAttestation } from "../../search/src/source-provenance.mjs";
 
@@ -292,7 +293,7 @@ async function handleAuthenticated(req, client, context, url, exchangeAdapter) {
  * Create an HTTP server. The caller owns listening, TLS termination, shutdown,
  * rate limiting and production DB pool configuration.
  */
-export function createAclHttpServer({ pool, verifyToken, issuer, audience, now, exchangeAdapter }) {
+export function createAclHttpServer({ pool, verifyToken, oidc, issuer, audience, now, exchangeAdapter }) {
   if (!pool || typeof pool.connect !== "function") throw new TypeError("a PostgreSQL Pool is required");
   if (typeof verifyToken !== "function") throw new TypeError("cryptographic verifyToken is required");
   if (!issuer || !audience) throw new TypeError("issuer and audience are required");
@@ -313,7 +314,7 @@ export function createAclHttpServer({ pool, verifyToken, issuer, audience, now, 
     try {
       const result = await withTenantTransaction(pool, { tenantId }, async (client) => {
         const context = await resolveTrustedRequestContext({
-          token, tenantId, verifyToken, client, issuer, audience, ...(now ? { now } : {}),
+          token, tenantId, verifyToken: tokenVerifier, client, issuer, audience, ...(now ? { now } : {}),
         });
         await client.query(
           "SELECT set_config('acl.principal_id', $1, true)",
