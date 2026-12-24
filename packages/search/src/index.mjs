@@ -6,3 +6,6 @@ export {
 
 export { searchLexicon } from "./search.mjs";
 export { buildPostgresSearchQuery, searchPostgres } from "./postgres.mjs";
+
+export { resolveTrustedRequestContext } from "./identity/context.mjs";
+export { withTenantTransaction } from "./identity/tenant-transaction.mjs";

@@ -11,7 +11,7 @@ const validClaims = {
 };
 const options = {
   token: "opaque-token",
-  tenantKey: "tenant-a",
+  tenantId: "tenant-id",
   issuer: validClaims.iss,
   audience: "acl-api",
   now: () => 1000,
