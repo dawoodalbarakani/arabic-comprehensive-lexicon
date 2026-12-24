@@ -51,15 +51,20 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
       [byPublicId["ACL-SEC-IT-1"], byPublicId["ACL-SEC-IT-2"]],
     );
 
-    const editorA = await searchPostgres(client, "كتاب", { access: { principalId: "editor-a" } });
+    const tenantContext = await client.query(
+      "SELECT id FROM acl.tenant WHERE tenant_key = 'acl-default'",
+    );
+    const defaultTenantIdForSearch = tenantContext.rows[0].id;
+
+    const editorA = await searchPostgres(client, "كتاب", { access: { principalId: "editor-a", tenantId: defaultTenantIdForSearch } });
     assert.equal(editorA.pagination.total, 2);
     assert.deepEqual(editorA.results.map((row) => row.public_id).sort(), ["ACL-SEC-IT-1", "ACL-SEC-IT-3"]);
 
-    const editorB = await searchPostgres(client, "كتاب", { access: { principalId: "editor-b" } });
+    const editorB = await searchPostgres(client, "كتاب", { access: { principalId: "editor-b", tenantId: defaultTenantIdForSearch } });
     assert.equal(editorB.pagination.total, 2);
     assert.deepEqual(editorB.results.map((row) => row.public_id).sort(), ["ACL-SEC-IT-2", "ACL-SEC-IT-3"]);
 
-    const unrelated = await searchPostgres(client, "كتاب", { access: { principalId: "editor-c" } });
+    const unrelated = await searchPostgres(client, "كتاب", { access: { principalId: "editor-c", tenantId: defaultTenantIdForSearch } });
     assert.equal(unrelated.pagination.total, 1);
     assert.deepEqual(unrelated.results.map((row) => row.public_id), ["ACL-SEC-IT-3"]);
 
