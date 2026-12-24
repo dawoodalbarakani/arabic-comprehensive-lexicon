@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { normalizeStrict } from "./normalize.mjs";
 import { requirePermission } from "./authorization.mjs";
 import { isTrustedRequestContext } from "./identity/context.mjs";
+import { applyEditorialEnrichment } from "./editorial-enrichment.mjs";
 
 const FORM_TYPES = new Set(["inflected","derived","orthographic_variant","dialectal_variant","alternate_lemma","other"]);
 const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u;
@@ -23,7 +24,7 @@ function validatePatch(expectedVersion, patch) {
   if (!Number.isInteger(expectedVersion) || expectedVersion < 1) fail("ACL_INVALID_EDITORIAL_PATCH", "expectedVersion must be a positive integer");
   object(patch, "patch");
   const keys = Object.keys(patch);
-  if (keys.length === 0 || keys.some((key) => !["lemma","forms","senses"].includes(key))) fail("ACL_INVALID_EDITORIAL_PATCH", "patch must contain lemma, forms or senses only");
+  if (keys.length === 0 || keys.some((key) => !["lemma","forms","senses","roots","morphology","pronunciations","etymologies","relations","tags"].includes(key))) fail("ACL_INVALID_EDITORIAL_PATCH", "patch must contain lemma, forms or senses only");
   if (Object.hasOwn(patch, "lemma")) {
     object(patch.lemma, "lemma");
     if (Object.keys(patch.lemma).some((key) => key !== "text")) fail("ACL_INVALID_EDITORIAL_PATCH", "lemma supports text only");
@@ -44,7 +45,7 @@ function validatePatch(expectedVersion, patch) {
     if (!Array.isArray(patch.senses) || patch.senses.length > MAX_ITEMS) fail("ACL_INVALID_EDITORIAL_PATCH", "senses must be an array of at most 100 items");
     for (const [index, sense] of patch.senses.entries()) {
       object(sense, "senses[" + index + "]");
-      if (Object.keys(sense).some((key) => !["id","definition","partOfSpeech"].includes(key))) fail("ACL_INVALID_EDITORIAL_PATCH", "sense contains unsupported fields");
+      if (Object.keys(sense).some((key) => !["id","definition","partOfSpeech","domains"].includes(key))) fail("ACL_INVALID_EDITORIAL_PATCH", "sense contains unsupported fields");
       publicId(sense.id, "sense.id"); object(sense.definition, "sense.definition");
       const languages = Object.keys(sense.definition);
       if (languages.length === 0 || languages.length > 12) fail("ACL_INVALID_EDITORIAL_PATCH", "sense.definition must contain 1 to 12 languages");
@@ -53,6 +54,7 @@ function validatePatch(expectedVersion, patch) {
         boundedText(sense.definition[language], "sense.definition." + language, 10000);
       }
       if (sense.partOfSpeech !== undefined) boundedText(sense.partOfSpeech, "sense.partOfSpeech", 64);
+      if (sense.domains !== undefined && (!Array.isArray(sense.domains) || sense.domains.length > 100 || sense.domains.some((value) => typeof value !== "string" || value.trim() === "" || value.length > 128))) fail("ACL_INVALID_EDITORIAL_PATCH", "sense.domains is invalid");
     }
   }
 }
@@ -125,6 +127,9 @@ export async function updateEditorialEntry(client, context, entryPublicId, { exp
     }
     changedFields.push("senses");
   }
+
+  const enrichmentFields = await applyEditorialEnrichment(client, context, current, payload, patch);
+  changedFields.push(...enrichmentFields);
 
   const updated = await client.query(
     "UPDATE acl.lexical_entry SET version_no=version_no+1,updated_at=now(),updated_by=$1 WHERE id=$2 AND tenant_id=$3 AND version_no=$4 RETURNING public_id,editorial_status,version_no,updated_at",
