@@ -18,5 +18,8 @@
     "pg": "8.16.3",
     "ajv": "8.17.1",
     "ajv-formats": "3.0.1"
+  },
+  "devDependencies": {
+    "jose": "^6.1.0"
   }
 }

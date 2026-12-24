@@ -41,7 +41,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --prefix packages/search pg@8.16.3
+      - run: npm install --no-save --prefix packages/search pg@8.16.3 jose@6.1.0
+      - name: Install API dependencies
+        run: npm install --prefix packages/api
       - name: Build editorial web application
         run: npm install --prefix apps/editorial-web && npm run build --prefix apps/editorial-web
       - name: Run PostgreSQL and compiler tests

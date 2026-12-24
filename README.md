@@ -83,3 +83,12 @@
 
 - [سياسة الإصدار العام والترخيص](docs/21-PUBLIC-RELEASE-LICENSING-v1.0.md)
 - [قائمة جاهزية الإصدار](docs/RELEASE-READINESS-CHECKLIST.md)
+
+- [PostgreSQL exchange adapter](docs/23-POSTGRESQL-EXCHANGE-v1.0.md)
+
+
+## الكتابة التحريرية
+- [ACL-EDITORIAL-WRITE v1.0](docs/24-EDITORIAL-WRITE-v1.0.md)
+- تحديثات المحتوى التفاؤلية عبر API، مع مزامنة snapshot والتدقيق ضمن معاملة واحدة.
+
+- [ACL-EDITORIAL-ENRICHMENT v1.0](docs/25-EDITORIAL-ENRICHMENT-v1.0.md)

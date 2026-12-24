@@ -1,7 +1,15 @@
 import test from "node:test";
+import { createServer as createHttpServer } from "node:http";
+import { generateKeyPair, exportJWK, SignJWT } from "jose";
+import { createAclHttpServer } from "../../api/src/server.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { searchPostgres } from "../src/postgres.mjs";
+import { resolveTrustedRequestContext } from "../src/identity/context.mjs";
+import { withTenantTransaction } from "../src/identity/tenant-transaction.mjs";
+import { importAclEntries, exportAclEntries } from "../src/exchange.mjs";
+import { createPostgresExchangeAdapter } from "../../api/src/postgres-exchange.mjs";
+import example from "../../../examples/noun-entry.json" with { type: "json" };
 
 const databaseUrl = process.env.ACL_TEST_DATABASE_URL;
 const migrationPaths = [
@@ -12,6 +20,7 @@ const migrationPaths = [
   "../../../db/postgresql/005_rls.sql",
   "../../../db/postgresql/006_editorial_workflow.sql",
   "../../../db/postgresql/007_source_provenance.sql",
+  "../../../db/postgresql/008_exchange_payload.sql",
 ];
 
 test("PostgreSQL search enforces visibility and per-principal grants before count/page", {
@@ -243,5 +252,235 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
     throw error;
   } finally {
     await client.end();
+  }
+});
+
+
+test("PostgreSQL exchange adapter performs a tenant-scoped round trip", {
+  skip: !databaseUrl && "Set ACL_TEST_DATABASE_URL to a disposable PostgreSQL database",
+}, async () => {
+  const { default: pg } = await import("pg");
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+  const issuer = "https://acl-exchange-test.example";
+  const subject = "postgres-exchange-integration";
+  const principalId = "oidc:" + issuer + ":" + subject;
+  try {
+    const tenant = await pool.query("SELECT id FROM acl.tenant WHERE tenant_key='acl-default'");
+    const tenantId = tenant.rows[0].id;
+    await pool.query("INSERT INTO acl.principal(id) VALUES ($1) ON CONFLICT DO NOTHING", [principalId]);
+    await pool.query("INSERT INTO acl.tenant_membership(tenant_id,principal_id,status) VALUES ($1,$2,'active') ON CONFLICT (tenant_id,principal_id) DO UPDATE SET status='active'", [tenantId,principalId]);
+    const adapter = createPostgresExchangeAdapter();
+    await withTenantTransaction(pool,{tenantId,principalId},async(client)=>{
+      const context = await resolveTrustedRequestContext({
+        token:"fixture",tenantId,issuer,audience:"acl-exchange-test",now:()=>1000,
+        verifyToken:async()=>({iss:issuer,sub:subject,aud:"acl-exchange-test",exp:4102444800}),client
+      });
+      const entry = structuredClone(example);
+      entry.id = "ACL-POSTGRES-EXCHANGE-ROUNDTRIP";
+      entry.forms[0].id = "ACL-FRM-POSTGRES-EXCHANGE";
+      entry.senses[0].id = "ACL-SNS-POSTGRES-EXCHANGE";
+      const dry = await importAclEntries((async function*(){yield JSON.stringify(entry);})(),{
+        context,dryRun:true,persistEntry:(value,meta)=>adapter.persistEntry(client,value,meta)
+      });
+      assert.equal(dry.imported,1);
+      const count = await client.query("SELECT count(*)::int AS n FROM acl.lexical_entry WHERE tenant_id=$1 AND public_id=$2",[tenantId,entry.id]);
+      assert.equal(count.rows[0].n,0);
+      const imported = await importAclEntries((async function*(){yield JSON.stringify(entry);})(),{
+        context,persistEntry:(value,meta)=>adapter.persistEntry(client,value,meta)
+      });
+      assert.equal(imported.imported,1);
+      await client.query(
+        "INSERT INTO acl.entry_access_grant(entry_id,principal_id,permission_code) SELECT id,$2,'read' FROM acl.lexical_entry WHERE tenant_id=$3 AND public_id=$1",
+        [entry.id, context.principalId, tenantId],
+      );
+      const iterator = await adapter.listEntries(client,context);
+      const exported=[];
+      for await (const value of iterator) if(value.id===entry.id) exported.push(value);
+      assert.equal(exported.length,1);
+      assert.equal(exported[0].editorial.status,"candidate");
+      assert.equal(exported[0].senses[0].status,"draft");
+      assert.equal(exported[0].lemma.text,entry.lemma.text);
+      let manifest;
+      const chunks=[];
+      for await(const line of exportAclEntries((async function*(){yield exported[0];})(),{
+        canExport:(value)=>adapter.canExport(client,context,value),
+        onManifest:async(value)=>{manifest=value;}
+      })) chunks.push(line);
+      assert.equal(chunks.length,1);
+      assert.equal(manifest.recordCount,1);
+      assert.equal(manifest.sha256.length,64);
+
+      const sourcePublicId = "ACL-EXCHANGE-RIGHTS-UNKNOWN";
+      await client.query(
+        "INSERT INTO acl.source(public_id,source_type,title,rights_status,tenant_id) VALUES ($1,'book','Rights test source','unknown',$2)",
+        [sourcePublicId, tenantId],
+      );
+      const rightsEntry = structuredClone(example);
+      rightsEntry.id = "ACL-POSTGRES-EXCHANGE-RIGHTS-BLOCK";
+      rightsEntry.forms[0].id = "ACL-FRM-POSTGRES-RIGHTS";
+      rightsEntry.senses[0].id = "ACL-SNS-POSTGRES-RIGHTS";
+      rightsEntry.metadata.sourceIds = [sourcePublicId];
+      const rightsImport = await importAclEntries((async function*(){ yield JSON.stringify(rightsEntry); })(), {
+        context, persistEntry: (value, meta) => adapter.persistEntry(client, value, meta),
+      });
+      assert.equal(rightsImport.imported, 1);
+      assert.equal(await adapter.canExport(client, context, rightsEntry), false,
+        "unknown or unreviewed source rights must block export");
+      const visibleIds = [];
+      for await (const visible of await adapter.listEntries(client, context)) visibleIds.push(visible.id);
+      assert.ok(!visibleIds.includes(rightsEntry.id), "entries without a read grant must not be exported");
+    });
+  } finally {
+    await pool.end();
+  }
+});
+
+
+test("OIDC-authenticated HTTP import/export completes against PostgreSQL and tenant RBAC", {
+  skip: !databaseUrl && "Set ACL_TEST_DATABASE_URL to a disposable PostgreSQL database",
+}, async () => {
+  const { default: pg } = await import("pg");
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 4 });
+  const issuer = "https://acl-api-exchange-test.example/";
+  const audience = "acl-api-exchange-test";
+  const subject = "http-exchange-integration";
+  const principalId = "oidc:" + issuer + ":" + subject;
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const jwk = await exportJWK(publicKey);
+  jwk.kid = "acl-api-exchange-test-key";
+  jwk.alg = "RS256";
+  jwk.use = "sig";
+  const jwksServer = createHttpServer((_req, res) => {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "public, max-age=60" });
+    res.end(JSON.stringify({ keys: [jwk] }));
+  });
+  let api;
+  try {
+    const tenant = await pool.query(
+      "INSERT INTO acl.tenant(tenant_key,display_name) VALUES ('acl-exchange-http-test','HTTP exchange test tenant') RETURNING id",
+    );
+    const tenantId = tenant.rows[0].id;
+    await pool.query("INSERT INTO acl.principal(id) VALUES ($1) ON CONFLICT DO NOTHING", [principalId]);
+    await pool.query("INSERT INTO acl.tenant_membership(tenant_id,principal_id,status) VALUES ($1,$2,'active') ON CONFLICT (tenant_id,principal_id) DO UPDATE SET status='active'", [tenantId,principalId]);
+    const role = await pool.query(
+      "INSERT INTO acl.role_definition(tenant_id,role_key,label_ar) VALUES ($1,'exchange-api-integration','اختبار التبادل') RETURNING id",
+      [tenantId],
+    );
+    await pool.query("INSERT INTO acl.role_permission(tenant_id,role_id,permission_code) VALUES ($1,$2,'entry.create'),($1,$2,'entry.read'),($1,$2,'entry.edit')", [tenantId,role.rows[0].id]);
+    await pool.query("INSERT INTO acl.membership_role(tenant_id,principal_id,role_id) VALUES ($1,$2,$3)", [tenantId,principalId,role.rows[0].id]);
+
+    await new Promise((resolve) => jwksServer.listen(0, "127.0.0.1", resolve));
+    const jwksUri = "http://127.0.0.1:" + jwksServer.address().port + "/jwks";
+    api = createAclHttpServer({
+      pool, issuer, audience,
+      oidc: { jwksUri, allowInsecureLocalhost: true },
+    });
+    await new Promise((resolve) => api.listen(0, "127.0.0.1", resolve));
+    const base = "http://127.0.0.1:" + api.address().port;
+    const token = await new SignJWT({ scope: "openid profile" })
+      .setProtectedHeader({ alg: "RS256", kid: jwk.kid })
+      .setIssuer(issuer).setAudience(audience).setSubject(subject)
+      .setIssuedAt().setExpirationTime("5m").sign(privateKey);
+    const entry = structuredClone(example);
+    entry.id = "ACL-POSTGRES-HTTP-EXCHANGE";
+    entry.forms[0].id = "ACL-FRM-POSTGRES-HTTP";
+    entry.senses[0].id = "ACL-SNS-POSTGRES-HTTP";
+    entry.pronunciations[0].formId = entry.forms[0].id;
+    const headers = {
+      authorization: "Bearer " + token,
+      "x-acl-tenant-id": tenantId,
+      "content-type": "application/x-ndjson",
+    };
+    const imported = await fetch(base + "/v1/import", {
+      method: "POST", headers, body: JSON.stringify(entry) + "\n",
+    });
+    const importText = await imported.text();
+    assert.equal(imported.status, 200, importText);
+    const importedBody = JSON.parse(importText);
+    assert.equal(importedBody.imported, 1);
+
+    const relationTarget = structuredClone(example);
+    relationTarget.id = "ACL-POSTGRES-HTTP-RELATION-TARGET";
+    relationTarget.forms[0].id = "ACL-FRM-POSTGRES-HTTP-RELATION-TARGET";
+    relationTarget.senses[0].id = "ACL-SNS-POSTGRES-HTTP-RELATION-TARGET";
+    const targetImport = await fetch(base + "/v1/import", {
+      method: "POST", headers, body: JSON.stringify(relationTarget) + "\n",
+    });
+    const targetImportText = await targetImport.text();
+    assert.equal(targetImport.status, 200, targetImportText);
+    assert.equal(JSON.parse(targetImportText).imported, 1);
+
+    await pool.query("INSERT INTO acl.root(root_text,search_key,language_code,root_type) VALUES ('ك ت ب','ك ت ب','ar','consonantal') ON CONFLICT (language_code,search_key) DO NOTHING");
+    await pool.query("INSERT INTO acl.tag(vocabulary,code,label_ar,label_en) VALUES ('domain','education','تعليم','Education') ON CONFLICT (vocabulary,code) DO NOTHING");
+    await pool.query(
+      "INSERT INTO acl.source(public_id,source_type,title,rights_status,verification_status,verified_by,verified_at,tenant_id) VALUES ($1,'book','مرجع اختبار','public_domain','rights_reviewed',$2,now(),$3)",
+      ["ACL-SRC-POSTGRES-HTTP-ENRICH",principalId,tenantId],
+    );
+    const edited = await fetch(base + "/v1/entries/" + encodeURIComponent(entry.id), {
+      method: "PATCH",
+      headers: {
+        authorization: headers.authorization,
+        "x-acl-tenant-id": tenantId,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        expectedVersion: 1,
+        patch: {
+          lemma: { text: "كِتاب المُحرر" },
+          forms: [{ id: entry.forms[0].id, text: "كُتُب مُحررة", formType: "inflected", features: { number: "plural" } }],
+          senses: [{ id: entry.senses[0].id, definition: { ar: "تعريف تحريري محدث", en: "An edited definition" }, domains: ["education"] }],
+          roots: [{ text: "ك ت ب", rootType: "consonantal", relationType: "root_of", confidence: 0.95, certainty: "E2", sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] }],
+          morphology: [{ analysisType: "root_pattern", root: "ك ت ب", pattern: "فِعال", confidence: 0.9, sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] }],
+          pronunciations: [{ system: "IPA", value: "/kiˈtaːb/", variety: "الفصحى المعاصرة", formId: entry.forms[0].id, sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] }],
+          etymologies: [{ classification: "inherited_arabic", certainty: "E3", explanation: "فرضية تحريرية تحتاج إلى مراجعة", sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] }],
+          tags: [{ vocabulary: "domain", code: "education" }],
+          relations: [{ type: "synonym", targetType: "sense", targetId: relationTarget.senses[0].id, direction: "outgoing", confidence: 0.75, note: "اختبار علاقة دلالية", sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] }],
+        },
+      }),
+    });
+    const editText = await edited.text();
+    assert.equal(edited.status, 200, editText);
+    const editBody = JSON.parse(editText);
+    assert.equal(editBody.entry.version_no, 2);
+    assert.deepEqual(editBody.changedFields, ["lemma", "forms", "senses", "roots", "morphology", "pronunciations", "etymologies", "relations", "tags", "senseTags"]);
+
+    const exported = await fetch(base + "/v1/export", {
+      headers: { authorization: headers.authorization, "x-acl-tenant-id": tenantId },
+    });
+    const exportText = await exported.text();
+    assert.equal(exported.status, 200, exportText);
+    assert.ok(Number(exported.headers.get("x-acl-export-record-count")) >= 1);
+    const exportedRecords = exportText.trim().split("\n").map((line) => JSON.parse(line));
+    const exportedEntry = exportedRecords.find((record) => record.id === entry.id);
+    assert.ok(exportedEntry);
+    assert.equal(exportedEntry.editorial.status, "candidate");
+    assert.equal(exportedEntry.senses[0].status, "draft");
+    assert.equal(exportedEntry.lemma.text, "كِتاب المُحرر");
+    assert.equal(exportedEntry.forms[0].text, "كُتُب مُحررة");
+    assert.equal(exportedEntry.senses[0].definition.ar, "تعريف تحريري محدث");
+    assert.equal(exportedEntry.senses[0].definition.en, "An edited definition");
+    assert.equal(exportedEntry.metadata.revision, 2);
+    assert.equal(exportedEntry.roots, undefined, "root links are stored in the namespaced extension, not as a non-schema top-level field");
+    assert.equal(exportedEntry.morphology[0].root, "ك ت ب");
+    assert.equal(exportedEntry.pronunciations[0].value, "/kiˈtaːb/");
+    assert.equal(exportedEntry.pronunciations[0].formId, entry.forms[0].id);
+    assert.equal(exportedEntry.etymologies[0].certainty, "E3");
+    assert.deepEqual(exportedEntry.senses[0].domains, ["education"]);
+    assert.deepEqual(exportedEntry.extensions.aclEditorialEnrichment.tags, [{ vocabulary: "domain", code: "education" }]);
+    assert.deepEqual(exportedEntry.extensions.aclEditorialEnrichment.roots[0].sourceIds, ["ACL-SRC-POSTGRES-HTTP-ENRICH"]);
+    assert.deepEqual(exportedEntry.morphology[0].sourceIds, ["ACL-SRC-POSTGRES-HTTP-ENRICH"]);
+    assert.deepEqual(exportedEntry.pronunciations[0].sourceIds, ["ACL-SRC-POSTGRES-HTTP-ENRICH"]);
+    assert.deepEqual(exportedEntry.etymologies[0].sourceIds, ["ACL-SRC-POSTGRES-HTTP-ENRICH"]);
+    assert.deepEqual(exportedEntry.relations[0].sourceIds, ["ACL-SRC-POSTGRES-HTTP-ENRICH"]);
+    const sourceLinks = await pool.query(
+      "SELECT (SELECT count(*) FROM acl.entry_root_source ers JOIN acl.source s ON s.id=ers.source_id WHERE ers.entry_id=(SELECT id FROM acl.lexical_entry WHERE public_id=$1) AND s.public_id=$2) AS root_links, (SELECT count(*) FROM acl.etymology_source es JOIN acl.etymology_hypothesis h ON h.id=es.hypothesis_id JOIN acl.source s ON s.id=es.source_id WHERE h.entry_id=(SELECT id FROM acl.lexical_entry WHERE public_id=$1) AND s.public_id=$2) AS etymology_links, (SELECT count(*) FROM acl.entry_source es JOIN acl.source s ON s.id=es.source_id WHERE es.entry_id=(SELECT id FROM acl.lexical_entry WHERE public_id=$1) AND es.contribution_type='morphology' AND s.public_id=$2) AS morphology_links",
+      [entry.id,"ACL-SRC-POSTGRES-HTTP-ENRICH"],
+    );
+    assert.deepEqual(sourceLinks.rows[0], { root_links: "1", etymology_links: "1", morphology_links: "1" });
+    assert.deepEqual(exportedEntry.relations[0], { type: "synonym", targetType: "sense", targetId: relationTarget.senses[0].id, direction: "outgoing", note: "اختبار علاقة دلالية", confidence: 0.75, sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] });
+  } finally {
+    if (api?.listening) await new Promise((resolve) => api.close(resolve));
+    if (jwksServer.listening) await new Promise((resolve) => jwksServer.close(resolve));
+    await pool.end();
   }
 });
