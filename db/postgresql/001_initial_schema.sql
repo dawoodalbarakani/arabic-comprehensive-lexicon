@@ -163,6 +163,43 @@ CREATE TABLE acl.entry_source (
  note text, PRIMARY KEY(entry_id, source_id, contribution_type)
 );
 
+
+-- Deferred invariant: a published entry must have at least one sense.
+CREATE FUNCTION acl.assert_published_entry_has_sense() RETURNS trigger
+LANGUAGE plpgsql AS $
+DECLARE
+  affected_entry_id uuid;
+  current_status text;
+BEGIN
+  IF TG_TABLE_NAME = 'lexical_entry' THEN
+    affected_entry_id := NEW.id;
+  ELSIF TG_OP = 'DELETE' THEN
+    affected_entry_id := OLD.entry_id;
+  ELSE
+    affected_entry_id := NEW.entry_id;
+  END IF;
+
+  SELECT editorial_status INTO current_status
+  FROM acl.lexical_entry WHERE id = affected_entry_id;
+
+  IF current_status = 'published'
+     AND NOT EXISTS (SELECT 1 FROM acl.sense WHERE entry_id = affected_entry_id) THEN
+    RAISE EXCEPTION 'Published ACL entry % must contain at least one sense', affected_entry_id;
+  END IF;
+  RETURN NULL;
+END;
+$;
+
+CREATE CONSTRAINT TRIGGER lexical_entry_published_sense_ck
+AFTER INSERT OR UPDATE OF editorial_status ON acl.lexical_entry
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION acl.assert_published_entry_has_sense();
+
+CREATE CONSTRAINT TRIGGER sense_published_entry_ck
+AFTER INSERT OR UPDATE OR DELETE ON acl.sense
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION acl.assert_published_entry_has_sense();
+
 -- Search keys are derived by the application under the approved Arabic policy.
 -- The source text is always retained unchanged.
 INSERT INTO acl.schema_migration(version, description)
