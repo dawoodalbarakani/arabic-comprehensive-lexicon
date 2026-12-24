@@ -16,4 +16,5 @@ jobs:
         with:
           node-version: 22
       - run: npm install --prefix packages/search
+      - run: npm install --prefix packages/api
       - run: node --test packages/search/test/*.test.mjs
