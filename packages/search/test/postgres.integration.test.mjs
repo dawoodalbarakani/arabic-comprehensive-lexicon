@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import pg from "pg";
 import { readFile } from "node:fs/promises";
 import { searchPostgres } from "../src/postgres.mjs";
 
@@ -9,6 +8,7 @@ const databaseUrl = process.env.ACL_TEST_DATABASE_URL;
 test("PostgreSQL search integration: indexes, ranking, filters and draft isolation", {
   skip: !databaseUrl && "Set ACL_TEST_DATABASE_URL to a disposable PostgreSQL database",
 }, async () => {
+  const { default: pg } = await import("pg");
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
   try {
