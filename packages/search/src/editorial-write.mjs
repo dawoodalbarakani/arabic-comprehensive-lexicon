@@ -24,7 +24,7 @@ function validatePatch(expectedVersion, patch) {
   if (!Number.isInteger(expectedVersion) || expectedVersion < 1) fail("ACL_INVALID_EDITORIAL_PATCH", "expectedVersion must be a positive integer");
   object(patch, "patch");
   const keys = Object.keys(patch);
-  if (keys.length === 0 || keys.some((key) => !["lemma","forms","senses","roots","morphology","pronunciations","etymologies","relations","tags"].includes(key))) fail("ACL_INVALID_EDITORIAL_PATCH", "patch must contain lemma, forms or senses only");
+  if (keys.length === 0 || keys.some((key) => !["lemma","forms","senses","roots","morphology","pronunciations","etymologies","relations","tags"].includes(key))) fail("ACL_INVALID_EDITORIAL_PATCH", "patch contains no supported editorial fields");
   if (Object.hasOwn(patch, "lemma")) {
     object(patch.lemma, "lemma");
     if (Object.keys(patch.lemma).some((key) => key !== "text")) fail("ACL_INVALID_EDITORIAL_PATCH", "lemma supports text only");
