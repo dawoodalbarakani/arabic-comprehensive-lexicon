@@ -62,7 +62,7 @@ test("submitter cannot review their own entry",async()=>{
 
 test("arbitrator must differ from the first reviewer",async()=>{
   const context=await trustedContext("reviewer-2");
-  const client=mockClient({status:"under_arbitration",firstReviewer:"reviewer-2"});
+  const client=mockClient({status:"under_arbitration",firstReviewer:"oidc:https://id.example:reviewer-2"});
   await assert.rejects(
     recordEditorialReview(client,context,"ACL-1",{expectedVersion:4,decision:"approve"}),
     error=>error.code==="ACL_ARBITRATOR_INDEPENDENCE_REQUIRED",
