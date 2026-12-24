@@ -278,6 +278,7 @@ test("PostgreSQL exchange adapter performs a tenant-scoped round trip", {
       const entry = structuredClone(example);
       entry.id = "ACL-POSTGRES-EXCHANGE-ROUNDTRIP";
       entry.forms[0].id = "ACL-FRM-POSTGRES-EXCHANGE";
+      entry.senses[0].id = "ACL-SNS-POSTGRES-EXCHANGE";
       const dry = await importAclEntries((async function*(){yield JSON.stringify(entry);})(),{
         context,dryRun:true,persistEntry:(value,meta)=>adapter.persistEntry(client,value,meta)
       });
@@ -317,6 +318,7 @@ test("PostgreSQL exchange adapter performs a tenant-scoped round trip", {
       const rightsEntry = structuredClone(example);
       rightsEntry.id = "ACL-POSTGRES-EXCHANGE-RIGHTS-BLOCK";
       rightsEntry.forms[0].id = "ACL-FRM-POSTGRES-RIGHTS";
+      rightsEntry.senses[0].id = "ACL-SNS-POSTGRES-RIGHTS";
       rightsEntry.metadata.sourceIds = [sourcePublicId];
       const rightsImport = await importAclEntries((async function*(){ yield JSON.stringify(rightsEntry); })(), {
         context, persistEntry: (value, meta) => adapter.persistEntry(client, value, meta),
@@ -382,6 +384,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     const entry = structuredClone(example);
     entry.id = "ACL-POSTGRES-HTTP-EXCHANGE";
     entry.forms[0].id = "ACL-FRM-POSTGRES-HTTP";
+    entry.senses[0].id = "ACL-SNS-POSTGRES-HTTP";
     const headers = {
       authorization: "Bearer " + token,
       "x-acl-tenant-id": tenantId,
