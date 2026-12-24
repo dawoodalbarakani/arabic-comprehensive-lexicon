@@ -70,3 +70,5 @@
 
 - [المصادر والشواهد وحقوق الاستخدام](docs/16-SOURCE-PROVENANCE-v1.0.md)
 - [ترحيل provenance](db/postgresql/007_source_provenance.sql)
+
+- [تبادل البيانات ACL-ENTRY NDJSON](docs/17-IMPORT-EXPORT-v1.0.md)
