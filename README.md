@@ -16,7 +16,7 @@
 2. [دليل التحرير](docs/02-EDITORIAL.md)
 3. [معيار بنية المدخل ACL-ENTRY v1.0](docs/03-ENTRY-v1.0.md)
 4. [مخطط JSON Schema](schemas/acl-entry.schema.json)
-5. [أمثلة بيانات](examples/)
+5. [أمثلة بيانات](examples/)\n6. [نموذج البيانات ACL-DATA v1.0](docs/04-DATA-MODEL-v1.0.md)\n7. [دليل PostgreSQL](db/postgresql/README.md)\n8. [المخطط الأولي لقاعدة البيانات](db/postgresql/001_initial_schema.sql)
 
 ## مبادئ غير قابلة للتفاوض
 - التوثيق قبل الاعتماد، وإظهار درجة اليقين ومصدر كل ادعاء قابل للتحقق.
