@@ -46,7 +46,8 @@ export function createOidcVerifier({
       algorithms,
       clockTolerance,
     });
-    if ((Array.isArray(payload.aud) && payload.aud.length > 1 && payload.azp !== audience) ||\n        (payload.azp !== undefined && payload.azp !== audience)) {
+    if ((Array.isArray(payload.aud) && payload.aud.length > 1 && payload.azp !== audience) ||
+        (payload.azp !== undefined && payload.azp !== audience)) {
       throw new Error("OIDC authorized party (azp) mismatch");
     }
     if (typeof payload.sub !== "string" || payload.sub.trim() === "") {
