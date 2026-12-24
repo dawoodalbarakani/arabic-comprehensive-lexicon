@@ -141,7 +141,7 @@ test("rejects blank search and invalid pagination as client errors",async()=>{
 test("returns 501 when import or export adapter is not configured",async()=>{
  const pool=poolWithMembership();
  const server=createAclHttpServer({
-  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,
+  pool,issuer:ISSUER,audience:"acl-api",now:()=>1000,exchangeAdapter:null,
   verifyToken:async()=>({iss:ISSUER,sub:"user-1",aud:"acl-api",exp:4102444800}),
  });
  const base=await start(server);
