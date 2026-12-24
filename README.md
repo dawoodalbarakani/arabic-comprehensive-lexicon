@@ -20,6 +20,9 @@
 6. [نموذج البيانات ACL-DATA v1.0](docs/04-DATA-MODEL-v1.0.md)
 7. [دليل PostgreSQL](db/postgresql/README.md)
 8. [المخطط الأولي لقاعدة البيانات](db/postgresql/001_initial_schema.sql)
+9. [سياسة البحث ACL-SEARCH v1.0](docs/06-SEARCH-v1.0.md)
+10. [خطة اختبارات البحث](docs/07-SEARCH-TESTING-v1.0.md)
+11. [متجهات تطبيع البحث](tests/search/normalization-v1.json)
 
 ## مبادئ غير قابلة للتفاوض
 - التوثيق قبل الاعتماد، وإظهار درجة اليقين ومصدر كل ادعاء قابل للتحقق.
