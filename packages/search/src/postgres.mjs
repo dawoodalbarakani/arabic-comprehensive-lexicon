@@ -96,14 +96,19 @@ best AS (
   FROM candidates
   ORDER BY id, score DESC, matched_field ASC
 ),
-counted AS (
-  SELECT best.*, count(*) OVER()::bigint AS total_count
-  FROM best
+page AS (
+  SELECT * FROM best
+  ORDER BY score DESC, public_id ASC
+  LIMIT ${limitParam} OFFSET ${offsetParam}
+),
+totals AS (
+  SELECT count(*)::bigint AS total_count FROM best
 )
-SELECT id, public_id, matched_text, matched_field, score, total_count
-FROM counted
-ORDER BY score DESC, public_id ASC
-LIMIT ${limitParam} OFFSET ${offsetParam}`;
+SELECT page.id, page.public_id, page.matched_text, page.matched_field,
+       page.score, totals.total_count
+FROM totals
+LEFT JOIN page ON true
+ORDER BY page.score DESC NULLS LAST, page.public_id ASC NULLS LAST`;
 
   return {
     text: sql,
@@ -133,10 +138,12 @@ export async function searchPostgres(client, query, options = {}) {
 
   return {
     query,
-    results: result.rows.map(({ total_count, ...row }) => ({
-      ...row,
-      score: Number(row.score),
-    })),
+    results: result.rows
+      .filter((row) => row.id !== null)
+      .map(({ total_count, ...row }) => ({
+        ...row,
+        score: Number(row.score),
+      })),
     pagination: {
       ...compiled.pagination,
       total,
