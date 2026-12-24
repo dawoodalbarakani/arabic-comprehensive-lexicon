@@ -54,3 +54,8 @@ The API wires the PostgreSQL exchange adapter by default. Pass `exchangeAdapter:
 ## تحرير المحتوى
 
 يوفر `PATCH /v1/entries/{publicId}` تحديثاً تفاؤلياً للفظة والصيغ والمعاني والتعريفات. يجب إرسال `expectedVersion` مع `patch`، وتُحدّث الإسقاطات العلائقية ولقطة `entry_exchange_payload` وبصمتها وسجل التحرير ضمن معاملة واحدة. راجع [ACL-EDITORIAL-WRITE v1.0](24-EDITORIAL-WRITE-v1.0.md). لا يقبل المسار تغيير حالات التحرير أو النشر.
+
+
+## توسيع التحرير اللغوي
+
+يدعم PATCH أيضاً `roots`, `morphology`, `pronunciations`, `etymologies`, `relations`, `tags`، ووسوم المعاني `domains/registers/periods/regions`. راجع [ACL-EDITORIAL-ENRICHMENT v1.0](25-EDITORIAL-ENRICHMENT-v1.0.md) لعقد الاستبدال والتحقق من المراجع.

@@ -385,6 +385,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     entry.id = "ACL-POSTGRES-HTTP-EXCHANGE";
     entry.forms[0].id = "ACL-FRM-POSTGRES-HTTP";
     entry.senses[0].id = "ACL-SNS-POSTGRES-HTTP";
+    entry.pronunciations[0].formId = entry.forms[0].id;
     const headers = {
       authorization: "Bearer " + token,
       "x-acl-tenant-id": tenantId,
@@ -398,6 +399,23 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     const importedBody = JSON.parse(importText);
     assert.equal(importedBody.imported, 1);
 
+    const relationTarget = structuredClone(example);
+    relationTarget.id = "ACL-POSTGRES-HTTP-RELATION-TARGET";
+    relationTarget.forms[0].id = "ACL-FRM-POSTGRES-HTTP-RELATION-TARGET";
+    relationTarget.senses[0].id = "ACL-SNS-POSTGRES-HTTP-RELATION-TARGET";
+    const targetImport = await fetch(base + "/v1/import", {
+      method: "POST", headers, body: JSON.stringify(relationTarget) + "\n",
+    });
+    const targetImportText = await targetImport.text();
+    assert.equal(targetImport.status, 200, targetImportText);
+    assert.equal(JSON.parse(targetImportText).imported, 1);
+
+    await pool.query("INSERT INTO acl.root(root_text,search_key,language_code,root_type) VALUES ('ك ت ب','ك ت ب','ar','consonantal') ON CONFLICT (language_code,search_key) DO NOTHING");
+    await pool.query("INSERT INTO acl.tag(vocabulary,code,label_ar,label_en) VALUES ('domain','education','تعليم','Education') ON CONFLICT (vocabulary,code) DO NOTHING");
+    await pool.query(
+      "INSERT INTO acl.source(public_id,source_type,title,rights_status,verification_status,verified_by,verified_at,tenant_id) VALUES ($1,'book','مرجع اختبار','public_domain','rights_reviewed',$2,now(),$3)",
+      ["ACL-SRC-POSTGRES-HTTP-ENRICH",principalId,tenantId],
+    );
     const edited = await fetch(base + "/v1/entries/" + encodeURIComponent(entry.id), {
       method: "PATCH",
       headers: {
@@ -410,7 +428,13 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
         patch: {
           lemma: { text: "كِتاب المُحرر" },
           forms: [{ id: entry.forms[0].id, text: "كُتُب مُحررة", formType: "inflected", features: { number: "plural" } }],
-          senses: [{ id: entry.senses[0].id, definition: { ar: "تعريف تحريري محدث", en: "An edited definition" } }],
+          senses: [{ id: entry.senses[0].id, definition: { ar: "تعريف تحريري محدث", en: "An edited definition" }, domains: ["education"] }],
+          roots: [{ text: "ك ت ب", rootType: "consonantal", relationType: "root_of", confidence: 0.95, certainty: "E2", sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] }],
+          morphology: [{ analysisType: "root_pattern", root: "ك ت ب", pattern: "فِعال", confidence: 0.9, sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] }],
+          pronunciations: [{ system: "IPA", value: "/kiˈtaːb/", variety: "الفصحى المعاصرة", formId: entry.forms[0].id, sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] }],
+          etymologies: [{ classification: "inherited_arabic", certainty: "E3", explanation: "فرضية تحريرية تحتاج إلى مراجعة", sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] }],
+          tags: [{ vocabulary: "domain", code: "education" }],
+          relations: [{ type: "synonym", targetType: "sense", targetId: relationTarget.senses[0].id, direction: "outgoing", confidence: 0.75, note: "اختبار علاقة دلالية", sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] }],
         },
       }),
     });
@@ -418,7 +442,7 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     assert.equal(edited.status, 200, editText);
     const editBody = JSON.parse(editText);
     assert.equal(editBody.entry.version_no, 2);
-    assert.deepEqual(editBody.changedFields, ["lemma", "forms", "senses"]);
+    assert.deepEqual(editBody.changedFields, ["lemma", "forms", "senses", "roots", "morphology", "pronunciations", "etymologies", "relations", "tags", "senseTags"]);
 
     const exported = await fetch(base + "/v1/export", {
       headers: { authorization: headers.authorization, "x-acl-tenant-id": tenantId },
@@ -436,6 +460,24 @@ test("OIDC-authenticated HTTP import/export completes against PostgreSQL and ten
     assert.equal(exportedEntry.senses[0].definition.ar, "تعريف تحريري محدث");
     assert.equal(exportedEntry.senses[0].definition.en, "An edited definition");
     assert.equal(exportedEntry.metadata.revision, 2);
+    assert.equal(exportedEntry.roots, undefined, "root links are stored in the namespaced extension, not as a non-schema top-level field");
+    assert.equal(exportedEntry.morphology[0].root, "ك ت ب");
+    assert.equal(exportedEntry.pronunciations[0].value, "/kiˈtaːb/");
+    assert.equal(exportedEntry.pronunciations[0].formId, entry.forms[0].id);
+    assert.equal(exportedEntry.etymologies[0].certainty, "E3");
+    assert.deepEqual(exportedEntry.senses[0].domains, ["education"]);
+    assert.deepEqual(exportedEntry.extensions.aclEditorialEnrichment.tags, [{ vocabulary: "domain", code: "education" }]);
+    assert.deepEqual(exportedEntry.extensions.aclEditorialEnrichment.roots[0].sourceIds, ["ACL-SRC-POSTGRES-HTTP-ENRICH"]);
+    assert.deepEqual(exportedEntry.morphology[0].sourceIds, ["ACL-SRC-POSTGRES-HTTP-ENRICH"]);
+    assert.deepEqual(exportedEntry.pronunciations[0].sourceIds, ["ACL-SRC-POSTGRES-HTTP-ENRICH"]);
+    assert.deepEqual(exportedEntry.etymologies[0].sourceIds, ["ACL-SRC-POSTGRES-HTTP-ENRICH"]);
+    assert.deepEqual(exportedEntry.relations[0].sourceIds, ["ACL-SRC-POSTGRES-HTTP-ENRICH"]);
+    const sourceLinks = await pool.query(
+      "SELECT (SELECT count(*) FROM acl.entry_root_source ers JOIN acl.source s ON s.id=ers.source_id WHERE ers.entry_id=(SELECT id FROM acl.lexical_entry WHERE public_id=$1) AND s.public_id=$2) AS root_links, (SELECT count(*) FROM acl.etymology_source es JOIN acl.etymology_hypothesis h ON h.id=es.hypothesis_id JOIN acl.source s ON s.id=es.source_id WHERE h.entry_id=(SELECT id FROM acl.lexical_entry WHERE public_id=$1) AND s.public_id=$2) AS etymology_links, (SELECT count(*) FROM acl.entry_source es JOIN acl.source s ON s.id=es.source_id WHERE es.entry_id=(SELECT id FROM acl.lexical_entry WHERE public_id=$1) AND es.contribution_type='morphology' AND s.public_id=$2) AS morphology_links",
+      [entry.id,"ACL-SRC-POSTGRES-HTTP-ENRICH"],
+    );
+    assert.deepEqual(sourceLinks.rows[0], { root_links: "1", etymology_links: "1", morphology_links: "1" });
+    assert.deepEqual(exportedEntry.relations[0], { type: "synonym", targetType: "sense", targetId: relationTarget.senses[0].id, direction: "outgoing", note: "اختبار علاقة دلالية", confidence: 0.75, sourceIds: ["ACL-SRC-POSTGRES-HTTP-ENRICH"] });
   } finally {
     if (api?.listening) await new Promise((resolve) => api.close(resolve));
     if (jwksServer.listening) await new Promise((resolve) => jwksServer.close(resolve));

@@ -87,16 +87,19 @@ async function persistRelationalProjection(client, entry, context, refs) {
       entry.lemma.transliteration ?? null, entry.lemma.language, entry.lemma.script ?? "Arab"],
   );
 
+  const formIds = new Map();
   for (const form of entry.forms ?? []) {
-    await client.query(
+    const inserted = await client.query(
       `INSERT INTO acl.lexical_form
          (public_id, entry_id, form_text, search_key, form_type, features,
           register_code, region_code)
-       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8)`,
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8)
+       RETURNING id`,
       [form.id, entryId, form.text, normalizeStrict(form.text), form.formType,
         JSON.stringify({ ...(form.features ?? {}), aclRegister: form.register ?? [], aclRegion: form.region ?? [], aclSourceIds: form.sourceIds ?? [] }),
         (form.register ?? []).join("," ) || null, (form.region ?? []).join(",") || null],
     );
+    formIds.set(form.id, inserted.rows[0].id);
   }
 
   for (const analysis of entry.morphology ?? []) {
@@ -119,11 +122,15 @@ async function persistRelationalProjection(client, entry, context, refs) {
   }
 
   for (const pronunciation of entry.pronunciations ?? []) {
+    const formId = pronunciation.formId ? formIds.get(pronunciation.formId) : null;
+    if (pronunciation.formId && !formId) {
+      throw exchangeError("ACL_IMPORT_FORM_REFERENCE_NOT_FOUND", "pronunciation formId does not identify a form in this entry");
+    }
     await client.query(
       `INSERT INTO acl.pronunciation
-         (entry_id, system, value, variety_code, region_code, confidence)
-       VALUES ($1,$2,$3,$4,$5,$6)`,
-      [entryId, pronunciation.system, pronunciation.value,
+         (entry_id, form_id, system, value, variety_code, region_code, confidence)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [formId ? null : entryId, formId, pronunciation.system, pronunciation.value,
         pronunciation.variety ?? null, pronunciation.region ?? null,
         pronunciation.confidence ?? null],
     );
