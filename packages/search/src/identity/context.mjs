@@ -84,6 +84,7 @@ export async function resolveTrustedRequestContext({
 
   const row = membership.rows[0];
   return Object.freeze({
+    [TRUSTED_CONTEXT]: true,
     principalId: row.principal_id,
     tenantId: row.tenant_id,
     tenantKey: row.tenant_key,
