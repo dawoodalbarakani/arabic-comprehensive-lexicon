@@ -304,6 +304,10 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "formId": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },

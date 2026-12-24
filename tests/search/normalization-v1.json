@@ -1,0 +1,68 @@
+{
+  "spec": "ACL-SEARCH-001",
+  "version": "1.0-draft",
+  "profile": "STRICT",
+  "note": "Synthetic policy vectors; these are not lexical records or linguistic evidence.",
+  "vectors": [
+    {
+      "id": "strict-harakat",
+      "input": "كَتَبَ",
+      "expected": "كتب",
+      "reason": "Remove Arabic combining harakat only."
+    },
+    {
+      "id": "strict-shadda-tanwin",
+      "input": "مُدَرِّسٌ",
+      "expected": "مدرس",
+      "reason": "Remove shadda, tanwin and vowel marks."
+    },
+    {
+      "id": "strict-tatweel",
+      "input": "مـكـتـبـة",
+      "expected": "مكتبة",
+      "reason": "Remove tatweel."
+    },
+    {
+      "id": "strict-alif-hamza-preserved",
+      "input": "أإآٱا",
+      "expected": "أإآٱا",
+      "reason": "STRICT preserves distinct alif and hamza spellings."
+    },
+    {
+      "id": "strict-maqsura-preserved",
+      "input": "على علي",
+      "expected": "على علي",
+      "reason": "STRICT preserves alif maqsura versus ya."
+    },
+    {
+      "id": "strict-ta-marbuta-preserved",
+      "input": "مدرسة مدرَسه",
+      "expected": "مدرسة مدرسه",
+      "reason": "STRICT removes marks but preserves ta marbuta versus ha."
+    },
+    {
+      "id": "strict-whitespace",
+      "input": "  بيت\t\nالمال  ",
+      "expected": "بيت المال",
+      "reason": "Trim and collapse whitespace."
+    },
+    {
+      "id": "strict-punctuation-preserved",
+      "input": "كلمة، كلمة.",
+      "expected": "كلمة، كلمة.",
+      "reason": "Punctuation is not deleted by the strict key generator."
+    },
+    {
+      "id": "strict-latin-casefold",
+      "input": "OpenAI",
+      "expected": "openai",
+      "reason": "Apply Unicode case folding to non-Arabic scripts."
+    },
+    {
+      "id": "strict-dialect-text",
+      "input": "إيش",
+      "expected": "إيش",
+      "reason": "Preserve dialect spelling and hamza in STRICT."
+    }
+  ]
+}
