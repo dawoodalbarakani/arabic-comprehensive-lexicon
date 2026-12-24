@@ -104,3 +104,33 @@ test("rejects a principal without active tenant membership",async()=>{
   assert.equal(pool.calls.at(-1).sql,"ROLLBACK");
  }finally{await stop(server);}
 });
+
+test("maps cryptographic token verification failure to 401",async()=>{
+ const pool=poolWithMembership();const server=createAclHttpServer({
+  pool,issuer:ISSUER,audience:"acl-api",verifyToken:async()=>{throw new Error("invalid signature");},
+ });
+ const base=await start(server);
+ try{
+  const response=await fetch(base+"/v1/search?q=كتاب",{headers:{
+   authorization:"Bearer bad-token","x-acl-tenant-id":"tenant-1",
+  }});
+  assert.equal(response.status,401);
+  assert.equal((await response.json()).error,"ACL_INVALID_TOKEN");
+  assert.equal(pool.calls.at(-1).sql,"ROLLBACK");
+ }finally{await stop(server);}
+});
+
+test("rejects blank search and invalid pagination as client errors",async()=>{
+ const pool=poolWithMembership();const server=createAclHttpServer({
+  pool,issuer:ISSUER,audience:"acl-api",
+  verifyToken:async()=>({iss:ISSUER,sub:"user-1",aud:"acl-api",exp:5000}),
+ });
+ const base=await start(server);
+ try{
+  const response=await fetch(base+"/v1/search?q=%20&page=0",{headers:{
+   authorization:"Bearer valid-token","x-acl-tenant-id":"tenant-1",
+  }});
+  assert.equal(response.status,400);
+  assert.equal((await response.json()).error,"ACL_INVALID_SEARCH_QUERY");
+ }finally{await stop(server);}
+});
