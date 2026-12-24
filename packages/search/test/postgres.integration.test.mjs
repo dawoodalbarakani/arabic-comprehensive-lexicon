@@ -303,6 +303,21 @@ test("PostgreSQL exchange adapter performs a tenant-scoped round trip", {
       assert.equal(chunks.length,1);
       assert.equal(manifest.recordCount,1);
       assert.equal(manifest.sha256.length,64);
+
+      const sourcePublicId = "ACL-EXCHANGE-RIGHTS-UNKNOWN";
+      await client.query(
+        "INSERT INTO acl.source(public_id,source_type,title,rights_status,tenant_id) VALUES ($1,'book','Rights test source','unknown',$2)",
+        [sourcePublicId, tenantId],
+      );
+      const rightsEntry = structuredClone(example);
+      rightsEntry.id = "ACL-POSTGRES-EXCHANGE-RIGHTS-BLOCK";
+      rightsEntry.metadata.sourceIds = [sourcePublicId];
+      const rightsImport = await importAclEntries((async function*(){ yield JSON.stringify(rightsEntry); })(), {
+        context, persistEntry: (value, meta) => adapter.persistEntry(client, value, meta),
+      });
+      assert.equal(rightsImport.imported, 1);
+      assert.equal(await adapter.canExport(client, context, rightsEntry), false,
+        "unknown or unreviewed source rights must block export");
     });
   } finally {
     await pool.end();
