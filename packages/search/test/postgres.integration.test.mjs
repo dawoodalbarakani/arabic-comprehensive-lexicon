@@ -114,14 +114,7 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
     });
     assert.deepEqual(tenantBSearch.results.map((row) => row.public_id), ["ACL-TENANT-B-1"]);
 
-    await client.query(`
-      DO $
-      BEGIN
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='acl_rls_test') THEN
-          CREATE ROLE acl_rls_test NOLOGIN;
-        END IF;
-      END $;
-    `);
+    await client.query("CREATE ROLE acl_rls_test NOLOGIN");
     await client.query("GRANT USAGE ON SCHEMA acl TO acl_rls_test");
     await client.query("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA acl TO acl_rls_test");
 
