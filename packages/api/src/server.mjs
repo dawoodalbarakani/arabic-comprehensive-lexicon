@@ -1,10 +1,10 @@
 import { createServer } from "node:http";
 import { URL } from "node:url";
-import { withTenantTransaction } from "../search/src/identity/tenant-transaction.mjs";
-import { resolveTrustedRequestContext } from "../search/src/identity/context.mjs";
-import { searchPostgres } from "../search/src/postgres.mjs";
-import { transitionEditorialStatus } from "../search/src/editorial-workflow.mjs";
-import { createSource, createAttestation, linkAttestationToSense } from "../search/src/source-provenance.mjs";
+import { withTenantTransaction } from "../../search/src/identity/tenant-transaction.mjs";
+import { resolveTrustedRequestContext } from "../../search/src/identity/context.mjs";
+import { searchPostgres } from "../../search/src/postgres.mjs";
+import { transitionEditorialStatus } from "../../search/src/editorial-workflow.mjs";
+import { createSource, createAttestation, linkAttestationToSense } from "../../search/src/source-provenance.mjs";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -93,7 +93,7 @@ async function handleAuthenticated(req, client, context, url) {
                   SELECT jsonb_agg(jsonb_build_object('language', d.language_code, 'text', d.definition_text, 'audience', d.audience))
                   FROM acl.definition d WHERE d.sense_id=s.id
                 ), '[]'::jsonb)
-              )) FILTER (WHERE s.id IS NOT NULL), '[]'::jsonb) AS senses
+              )) FILTER (WHERE s.id IS NOT NULL AND s.status='published'), '[]'::jsonb) AS senses
          FROM acl.lexical_entry e
          LEFT JOIN acl.lemma l ON l.entry_id=e.id
          LEFT JOIN acl.sense s ON s.entry_id=e.id
