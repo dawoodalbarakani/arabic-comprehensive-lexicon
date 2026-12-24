@@ -42,3 +42,9 @@
 - API entry detail يعيد التعريفات المنشورة فقط.
 - يلزم مراجعة SQL projections وتغطية كل حقول ACL-ENTRY قبل إعلان API كاملة.
 - لا تشغل الخادم بصلاحيات migration owner؛ runtime DB role يجب أن يكون محدوداً وغير BYPASSRLS.
+
+
+- POST `/v1/import`: NDJSON import through an injected persistence adapter; requires `entry.create`, resets editorial status to candidate and supports dry-run.
+- GET `/v1/export`: NDJSON export through an injected rights-aware adapter; requires `entry.read`, returns SHA-256 and record-count headers.
+
+Import is limited to 50 MiB total and 1 MiB per record. Export is buffered with a 50 MiB response limit; use a job-based export service for larger corpora. Import/export routes return 501 until the host injects the relevant adapter. The adapter must map every ACL-ENTRY field and apply provenance/rights policy.
