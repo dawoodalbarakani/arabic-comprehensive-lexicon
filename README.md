@@ -22,6 +22,9 @@
 8. [المخطط الأولي لقاعدة البيانات](db/postgresql/001_initial_schema.sql)
 9. [استراتيجية اختبار البيانات](docs/05-DATA-TESTING-v1.0.md)
 10. [اختبارات PostgreSQL](tests/postgresql/001_smoke_test.sql)
+11. [سياسة البحث ACL-SEARCH v1.0](docs/06-SEARCH-v1.0.md)
+12. [خطة اختبارات البحث](docs/07-SEARCH-TESTING-v1.0.md)
+13. [متجهات تطبيع البحث](tests/search/normalization-v1.json)
 
 ## مبادئ غير قابلة للتفاوض
 - التوثيق قبل الاعتماد، وإظهار درجة اليقين ومصدر كل ادعاء قابل للتحقق.
