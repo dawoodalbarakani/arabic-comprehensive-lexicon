@@ -33,7 +33,6 @@ CREATE TABLE acl.tenant_membership (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, principal_id)
 );
-
 CREATE INDEX tenant_membership_principal_status_idx
   ON acl.tenant_membership(principal_id, status, tenant_id);
 
@@ -75,26 +74,22 @@ CREATE TABLE acl.membership_role (
   FOREIGN KEY (tenant_id, role_id)
     REFERENCES acl.role_definition(tenant_id, id) ON DELETE CASCADE
 );
-
 CREATE INDEX membership_role_principal_idx
   ON acl.membership_role(tenant_id, principal_id);
 
--- A stable bootstrap tenant preserves the existing single-tenant draft corpus.
-INSERT INTO acl.tenant (tenant_key, display_name)
-VALUES ('acl-default', 'ACL Default Tenant')
+-- Fixed bootstrap UUID allows a legal immutable column DEFAULT (no subquery).
+INSERT INTO acl.tenant (id, tenant_key, display_name)
+VALUES ('00000000-0000-4000-8000-000000000001', 'acl-default', 'ACL Default Tenant')
 ON CONFLICT (tenant_key) DO NOTHING;
 
-ALTER TABLE acl.lexical_entry
-  ADD COLUMN tenant_id uuid;
-
+ALTER TABLE acl.lexical_entry ADD COLUMN tenant_id uuid;
 UPDATE acl.lexical_entry
-SET tenant_id = (SELECT id FROM acl.tenant WHERE tenant_key = 'acl-default')
+SET tenant_id = '00000000-0000-4000-8000-000000000001'
 WHERE tenant_id IS NULL;
 
 ALTER TABLE acl.lexical_entry
   ALTER COLUMN tenant_id SET NOT NULL,
-  ALTER COLUMN tenant_id SET DEFAULT
-    (SELECT id FROM acl.tenant WHERE tenant_key = 'acl-default');
+  ALTER COLUMN tenant_id SET DEFAULT '00000000-0000-4000-8000-000000000001';
 
 ALTER TABLE acl.lexical_entry
   ADD CONSTRAINT lexical_entry_tenant_fk
@@ -103,7 +98,6 @@ ALTER TABLE acl.lexical_entry
 CREATE INDEX lexical_entry_tenant_status_idx
   ON acl.lexical_entry(tenant_id, editorial_status, id);
 
--- Seed a minimal permission vocabulary; role assignments are tenant-specific.
 INSERT INTO acl.permission_definition(permission_code, description) VALUES
   ('entry.search', 'Search entries visible to the principal'),
   ('entry.read', 'Read complete entry content'),
@@ -119,5 +113,4 @@ ON CONFLICT (permission_code) DO NOTHING;
 INSERT INTO acl.schema_migration(version, description)
 VALUES ('004_identity_tenancy', 'Tenant, principal, membership, role and permission model')
 ON CONFLICT (version) DO NOTHING;
-
 COMMIT;
