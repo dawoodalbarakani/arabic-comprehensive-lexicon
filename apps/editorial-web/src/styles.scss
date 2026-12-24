@@ -1,0 +1,63 @@
+@use "@carbon/react";
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--cds-background);
+}
+
+.acl-workspace {
+  min-height: 100vh;
+}
+
+.acl-page-heading {
+  margin-block: 1.5rem;
+}
+
+.acl-results {
+  margin-block-start: 1rem;
+}
+
+.acl-entry-detail {
+  margin-block-start: 1.5rem;
+}
+
+.acl-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-block-start: 1rem;
+}
+
+.acl-review-queue {
+  margin-block-start: 1.5rem;
+  padding: 1rem;
+}
+
+.acl-queue-toolbar,
+.acl-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+
+.acl-review-actions > :first-child {
+  min-width: 15rem;
+}
+
+.acl-review-actions > :nth-child(2) {
+  flex: 1 1 20rem;
+}
+
+.acl-review-actions p {
+  flex-basis: 100%;
+  color: var(--cds-text-secondary);
+}

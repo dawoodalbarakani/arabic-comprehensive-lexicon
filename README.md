@@ -27,6 +27,25 @@
 13. [متجهات تطبيع البحث](tests/search/normalization-v1.json)
 14. [محرك البحث المرجعي](docs/08-SEARCH-ENGINE-v1.0.md)
 15. [تكامل البحث مع PostgreSQL](docs/09-SEARCH-POSTGRESQL-v1.0.md)
+16. [أمن البحث](docs/10-SEARCH-SECURITY-v1.0.md)
+17. [نموذج الهوية والمستأجرين والأدوار](docs/11-IDENTITY-TENANCY-v1.0.md)
+18. [عقد موفر الهوية وسياق الطلب](docs/12-IDENTITY-PROVIDER-v1.0.md)
+19. [سياسات PostgreSQL RLS](docs/13-POSTGRESQL-RLS-v1.0.md)
+20. [ترحيل الهوية والمستأجرين](db/postgresql/004_identity_tenancy.sql)
+21. [ترحيل RLS](db/postgresql/005_rls.sql)
+22. [محرك الصلاحيات](docs/14-AUTHORIZATION-v1.0.md)
+23. [سير العمل التحريري](docs/15-EDITORIAL-WORKFLOW-v1.0.md)
+24. [توثيق المصادر والحقوق](docs/16-SOURCE-PROVENANCE-v1.0.md)
+25. [الاستيراد والتصدير](docs/17-IMPORT-EXPORT-v1.0.md)
+26. [واجهة API](docs/18-API-v1.0.md)
+27. [تقييم الجودة](docs/19-QUALITY-EVALUATION-v1.0.md)
+28. [واجهة التحرير](docs/20-EDITORIAL-UI-v1.0.md)
+29. [حوكمة ترخيص الإصدار العام](docs/21-PUBLIC-RELEASE-LICENSING-v1.0.md)
+30. [تبادل PostgreSQL](docs/23-POSTGRESQL-EXCHANGE-v1.0.md)
+31. [الكتابة التحريرية](docs/24-EDITORIAL-WRITE-v1.0.md)
+32. [الإثراء التحريري](docs/25-EDITORIAL-ENRICHMENT-v1.0.md)
+33. [الحوكمة التحريرية](docs/26-EDITORIAL-GOVERNANCE-v2.0.md)
+34. [واجهة المراجعة والتحكيم](docs/27-EDITORIAL-REVIEW-UI-v1.0.md)
 
 ## مبادئ غير قابلة للتفاوض
 - التوثيق قبل الاعتماد، وإظهار درجة اليقين ومصدر كل ادعاء قابل للتحقق.
@@ -48,3 +67,43 @@
 
 ## محرك البحث — مسودة تنفيذية
 توجد حزمة بحث أولية في `packages/search`، تشمل التطبيع العربي المحافظ ومحركاً مرجعياً داخل الذاكرة وواجهة PostgreSQL. التنفيذ ما زال قيد المراجعة؛ لا يعد جاهزاً للإنتاج ولا يوفر بعد صلاحيات المستخدم أو عزل المستأجر.
+
+
+## Search security (draft)
+تضيف الحزمة سياسة ظهور للمداخل المنشورة: عام أو بمنحة بحث صريحة مرتبطة بهوية principal موثوقة من الخادم. راجع [ACL-SEARCH-SECURITY v1.0](docs/10-SEARCH-SECURITY-v1.0.md). لا تمثل هذه الدفعة نظام هوية أو RBAC أو عزل مستأجر كاملاً.
+
+
+## الهوية والأمن والتحرير
+- [نموذج الهوية والمستأجرين](docs/11-IDENTITY-TENANCY-v1.0.md)
+- [عقد موفر الهوية](docs/12-IDENTITY-PROVIDER-v1.0.md)
+- [سياسات PostgreSQL RLS](docs/13-POSTGRESQL-RLS-v1.0.md)
+- [محرك الصلاحيات](docs/14-AUTHORIZATION-v1.0.md)
+- [سير التحرير والتدقيق](docs/15-EDITORIAL-WORKFLOW-v1.0.md)
+- [ترحيل الهوية](db/postgresql/004_identity_tenancy.sql)
+- [ترحيل RLS](db/postgresql/005_rls.sql)
+- [ترحيل سجل التدقيق](db/postgresql/006_editorial_workflow.sql)
+
+- [المصادر والشواهد وحقوق الاستخدام](docs/16-SOURCE-PROVENANCE-v1.0.md)
+- [ترحيل provenance](db/postgresql/007_source_provenance.sql)
+
+- [تبادل البيانات ACL-ENTRY NDJSON](docs/17-IMPORT-EXPORT-v1.0.md)
+
+- [واجهة HTTP API](docs/18-API-v1.0.md)
+- [OpenAPI 3.1](docs/openapi-v1.yaml)
+
+- [جودة المحتوى وتقييم البحث](docs/19-QUALITY-EVALUATION-v1.0.md)
+- [مجموعة اختبار البحث الاصطناعية](tests/quality/gold-search.json)
+
+- [واجهة التحرير](docs/20-EDITORIAL-UI-v1.0.md)
+
+- [سياسة الإصدار العام والترخيص](docs/21-PUBLIC-RELEASE-LICENSING-v1.0.md)
+- [قائمة جاهزية الإصدار](docs/RELEASE-READINESS-CHECKLIST.md)
+
+- [PostgreSQL exchange adapter](docs/23-POSTGRESQL-EXCHANGE-v1.0.md)
+
+
+## الكتابة التحريرية
+- [ACL-EDITORIAL-WRITE v1.0](docs/24-EDITORIAL-WRITE-v1.0.md)
+- تحديثات المحتوى التفاؤلية عبر API، مع مزامنة snapshot والتدقيق ضمن معاملة واحدة.
+
+- [ACL-EDITORIAL-ENRICHMENT v1.0](docs/25-EDITORIAL-ENRICHMENT-v1.0.md)

@@ -1,5 +1,9 @@
 # سجل التغييرات
 
+## Unreleased
+- Add bilingual editorial review queue and human decision panel backed by the governance API.
+- Route review and arbitration decisions through the maker-checker endpoint; remove privileged decisions from generic status transitions.
+
 ## [1.0.0-draft] — 2026-12-24
 - إنشاء المستودع العام للمشروع.
 - إضافة الوثيقة التأسيسية ACL-FOUNDATION-001.
@@ -46,3 +50,26 @@
 - إضافة توثيق حدود الأمان والتوسعة والترقيم.
 
 هذه دفعة مراجعة؛ لا تعتبر اختبارات PostgreSQL ناجحة قبل ظهور نتيجة CI فعلية.
+
+
+## [0.3.0-search-security-draft] — 2026-12-24
+- إضافة visibility للمداخل ومنح search/read على مستوى المدخل.
+- اشتراط principalId موثوق في استدعاءات PostgreSQL search.
+- تطبيق صلاحيات الظهور قبل العد وترقيم الصفحات.
+- إضافة اختبارات تكامل لفصل النتائج حسب principal ومنع تسرب المسودات.
+
+هذه دفعة مراجعة، وليست نظام هوية أو RBAC مؤسسياً كاملاً.
+
+
+## ACL-EDITORIAL-ENRICHMENT v1.0
+- Extend tenant-scoped editorial PATCH to roots, morphology, pronunciations, etymology hypotheses, lexical relations and controlled vocabulary tags.
+- Add backward-compatible optional `formId` to ACL-ENTRY pronunciation records and persist form-specific pronunciation links during import/edit.
+- Preserve ACL-ENTRY schema compatibility by placing non-core root-link metadata under namespaced extensions.
+- Validate tenant ownership of relation targets, source references and form references; preserve optimistic versioning and atomic snapshot/audit updates.
+
+ 
+## ACL-EDITORIAL-GOVERNANCE v2.0
+- Add tenant-isolated review cycles and append-only human review decisions with maker-checker enforcement.
+- Require a distinct arbitrator from both the submitter and first reviewer.
+- Synchronize review decisions, editorial state, ACL-ENTRY JSONB payload, SHA-256 digest and audit event atomically.
+- Add immutable publication snapshot storage with tenant RLS and database mutation protection.

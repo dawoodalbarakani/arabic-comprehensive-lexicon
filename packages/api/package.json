@@ -1,0 +1,17 @@
+{
+  "name": "@acl/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Authenticated HTTP API for the Arabic Comprehensive Lexicon",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "jose": "^6.1.0",
+    "pg": "8.16.3"
+  }
+}
