@@ -20,12 +20,14 @@ function validateAccess(access) {
   if (typeof access.principalId !== "string" || access.principalId.trim() === "") {
     throw new TypeError("access.principalId must be a non-empty trusted identifier");
   }
-  return access.principalId;
+  if (typeof access.tenantId !== "string" || access.tenantId.trim() === "") {
+    throw new TypeError("access.tenantId must be a non-empty trusted tenant identifier");
+  }
+  return { principalId: access.principalId, tenantId: access.tenantId };
 }
-
 export function buildPostgresSearchQuery(query, options = {}) {
   if (typeof query !== "string" || query.trim() === "") throw new TypeError("query must be a non-empty string");
-  const principalId = validateAccess(options.access);
+  const { principalId, tenantId } = validateAccess(options.access);
   const strictQuery = normalizeStrict(query);
   if (!strictQuery) throw new TypeError("query must contain searchable characters");
 
@@ -34,6 +36,7 @@ export function buildPostgresSearchQuery(query, options = {}) {
   const originalParam = bind(query);
   const strictParam = bind(strictQuery);
   const principalParam = bind(principalId);
+  const tenantParam = bind(tenantId);
   const prefixEnabled = options.prefix === true;
   const prefixParam = prefixEnabled ? bind(escapeLikePrefix(strictQuery)) : null;
   const tokenEnabled = options.token === true;
@@ -69,12 +72,12 @@ WITH candidates AS (
   SELECT e.id, e.public_id, lemma.text_original AS matched_text, 'lemma'::text AS matched_field,
          CASE WHEN lemma.text_original = ${originalParam} THEN 1000 WHEN lemma.search_key = ${strictParam} THEN 900 ELSE 700 END AS score
   FROM acl.lexical_entry e JOIN acl.lemma lemma ON lemma.entry_id = e.id
-  WHERE e.editorial_status = 'published' AND ${accessCondition}${filterSql} AND ${lemmaMatch}
+  WHERE e.editorial_status = 'published' AND e.tenant_id = ${tenantParam} AND ${accessCondition}${filterSql} AND ${lemmaMatch}
   UNION ALL
   SELECT e.id, e.public_id, form.form_text AS matched_text, 'form'::text AS matched_field,
          CASE WHEN form.form_text = ${originalParam} THEN 1000 WHEN form.search_key = ${strictParam} THEN 900 ELSE 700 END AS score
   FROM acl.lexical_entry e JOIN acl.lexical_form form ON form.entry_id = e.id
-  WHERE e.editorial_status = 'published' AND ${accessCondition}${filterSql} AND ${formMatch}
+  WHERE e.editorial_status = 'published' AND e.tenant_id = ${tenantParam} AND ${accessCondition}${filterSql} AND ${formMatch}
 ),
 best AS (
   SELECT DISTINCT ON (id) id, public_id, matched_text, matched_field, score
@@ -94,7 +97,7 @@ ORDER BY page.score DESC NULLS LAST, page.public_id ASC NULLS LAST`;
     applied: {
       normalizationProfile: "STRICT", prefix: prefixEnabled, token: tokenEnabled,
       status: "published",
-      access: { principalId, policy: "public-or-explicit-search-grant" },
+      access: { principalId, tenantId, policy: "tenant-scoped-public-or-explicit-search-grant" },
       filters: options.filters ?? {},
     },
   };

@@ -51,20 +51,25 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
       [byPublicId["ACL-SEC-IT-1"], byPublicId["ACL-SEC-IT-2"]],
     );
 
-    const editorA = await searchPostgres(client, "كتاب", { access: { principalId: "editor-a" } });
+    const tenantContext = await client.query(
+      "SELECT id FROM acl.tenant WHERE tenant_key = 'acl-default'",
+    );
+    const defaultTenantIdForSearch = tenantContext.rows[0].id;
+
+    const editorA = await searchPostgres(client, "كتاب", { access: { principalId: "editor-a", tenantId: defaultTenantIdForSearch } });
     assert.equal(editorA.pagination.total, 2);
     assert.deepEqual(editorA.results.map((row) => row.public_id).sort(), ["ACL-SEC-IT-1", "ACL-SEC-IT-3"]);
 
-    const editorB = await searchPostgres(client, "كتاب", { access: { principalId: "editor-b" } });
+    const editorB = await searchPostgres(client, "كتاب", { access: { principalId: "editor-b", tenantId: defaultTenantIdForSearch } });
     assert.equal(editorB.pagination.total, 2);
     assert.deepEqual(editorB.results.map((row) => row.public_id).sort(), ["ACL-SEC-IT-2", "ACL-SEC-IT-3"]);
 
-    const unrelated = await searchPostgres(client, "كتاب", { access: { principalId: "editor-c" } });
+    const unrelated = await searchPostgres(client, "كتاب", { access: { principalId: "editor-c", tenantId: defaultTenantIdForSearch } });
     assert.equal(unrelated.pagination.total, 1);
     assert.deepEqual(unrelated.results.map((row) => row.public_id), ["ACL-SEC-IT-3"]);
 
     const page = await searchPostgres(client, "كتاب", {
-      access: { principalId: "editor-c" }, page: 2, pageSize: 1,
+      access: { principalId: "editor-c", tenantId: defaultTenantIdForSearch }, page: 2, pageSize: 1,
     });
     assert.equal(page.pagination.total, 1);
     assert.equal(page.results.length, 0);
@@ -84,6 +89,30 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
     await client.query(
       "INSERT INTO acl.tenant(tenant_key, display_name) VALUES ('acl-test-tenant-b','Tenant B')",
     );
+    const tenantBForIsolation = await client.query(
+      "SELECT id FROM acl.tenant WHERE tenant_key='acl-test-tenant-b'",
+    );
+    const foreignEntry = await client.query(
+      "INSERT INTO acl.lexical_entry (public_id, entry_type, editorial_status, visibility, tenant_id) VALUES ('ACL-TENANT-B-1','word','published','public',$1) RETURNING id",
+      [tenantBForIsolation.rows[0].id],
+    );
+    await client.query(
+      "INSERT INTO acl.lemma(entry_id, text_original, search_key) VALUES ($1,'كتاب','كتاب')",
+      [foreignEntry.rows[0].id],
+    );
+    await client.query(
+      "INSERT INTO acl.sense(public_id, entry_id, status) VALUES ('ACL-TENANT-B-S1',$1,'published')",
+      [foreignEntry.rows[0].id],
+    );
+    const tenantASearch = await searchPostgres(client, "كتاب", {
+      access: { principalId: "editor-c", tenantId: defaultTenantIdForSearch },
+    });
+    assert.ok(tenantASearch.results.every((row) => row.public_id !== "ACL-TENANT-B-1"));
+    const tenantBSearch = await searchPostgres(client, "كتاب", {
+      access: { principalId: "editor-c", tenantId: tenantBForIsolation.rows[0].id },
+    });
+    assert.deepEqual(tenantBSearch.results.map((row) => row.public_id), ["ACL-TENANT-B-1"]);
+
     await client.query("INSERT INTO acl.principal(id) VALUES ('acl-identity-test-user')");
     await client.query(
       "INSERT INTO acl.tenant_membership(tenant_id, principal_id, status) VALUES ($1,'acl-identity-test-user','active')",
