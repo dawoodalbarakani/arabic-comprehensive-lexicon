@@ -19,3 +19,5 @@ export { createAttestation, createSource, isSourceExportable, linkAttestationToS
 export { AclExchangeError, exportAclEntries, importAclEntries, validateAclEntryV1 } from "./exchange.mjs";
 
 export { buildCorpusQualityReport, evaluateEntryQuality, evaluateSearchRanking } from "./quality.mjs";
+
+export { assertPublicReleaseReady, evaluatePublicReleaseReadiness } from "./release-gate.mjs";
