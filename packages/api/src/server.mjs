@@ -110,7 +110,7 @@ function errorResponse(error) {
   const status = error.statusCode ??
     (error.code === "23505" || error.code === "ACL_DUPLICATE_ENTRY_ID" ? 409 :
       ["ACL_IMPORT_SOURCE_REFERENCE_NOT_FOUND", "ACL_IMPORT_ATTESTATION_REFERENCE_NOT_FOUND",
-       "ACL_IMPORT_RELATION_TARGET_NOT_FOUND"].includes(error.code) ? 422 :
+       "ACL_IMPORT_RELATION_TARGET_NOT_FOUND", "ACL_IMPORT_FORM_REFERENCE_NOT_FOUND"].includes(error.code) ? 422 :
       error instanceof TypeError || ["ACL_INVALID_JSON", "ACL_SCHEMA_VALIDATION_FAILED"].includes(error.code) ? 400 :
       ["ACL_RECORD_TOO_LARGE", "ACL_EXPORT_TOO_LARGE"].includes(error.code) ? 413 :
         error.code === "ACL_MEMBERSHIP_REQUIRED" ? 403 :
