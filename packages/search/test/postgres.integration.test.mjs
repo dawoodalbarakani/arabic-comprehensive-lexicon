@@ -43,14 +43,20 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
       "INSERT INTO acl.editorial_event(entry_id, event_type, actor_id, note) VALUES ($1,'note_added','test-editor','immutable test') RETURNING id",
       [byPublicId["ACL-SEC-IT-3"]],
     );
+    await client.query("SAVEPOINT audit_update_attempt");
     await assert.rejects(
       client.query("UPDATE acl.editorial_event SET note='tampered' WHERE id=$1", [auditEvent.rows[0].id]),
       /append-only/u,
     );
+    await client.query("ROLLBACK TO SAVEPOINT audit_update_attempt");
+    await client.query("RELEASE SAVEPOINT audit_update_attempt");
+    await client.query("SAVEPOINT audit_delete_attempt");
     await assert.rejects(
       client.query("DELETE FROM acl.editorial_event WHERE id=$1", [auditEvent.rows[0].id]),
       /append-only/u,
     );
+    await client.query("ROLLBACK TO SAVEPOINT audit_delete_attempt");
+    await client.query("RELEASE SAVEPOINT audit_delete_attempt");
 
 
     await client.query(
