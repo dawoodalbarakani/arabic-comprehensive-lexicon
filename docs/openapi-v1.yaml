@@ -198,6 +198,36 @@ paths:
       responses:
         "200": { description: Readable lexical entry }
         "404": { description: Entry not found or not readable }
+  /v1/entries/{publicId}/reviews:
+    post:
+      summary: Record an independent human review or arbitration decision
+      description: Requires entry.review. The submitter cannot review their own entry; arbitration must be performed by a third principal. Decision, state transition, payload digest and audit event are committed atomically.
+      parameters:
+        - in: header
+          name: x-acl-tenant-id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: publicId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, decision]
+              properties:
+                expectedVersion: { type: integer, minimum: 1 }
+                decision: { type: string, enum: [approve, request_changes, arbitrate, reject] }
+                note: { type: string, maxLength: 5000 }
+      responses:
+        "200": { description: Human review decision and resulting entry state }
+        "400": { description: Invalid decision or review body }
+        "403": { description: entry.review required or separation-of-duties violation }
+        "404": { description: Entry not found in active tenant }
+        "409": { description: Review cycle or version conflict }
   /v1/entries/{publicId}/transitions:
     post:
       parameters:
