@@ -4,7 +4,7 @@ import { withTenantTransaction } from "../../search/src/identity/tenant-transact
 import { resolveTrustedRequestContext } from "../../search/src/identity/context.mjs";
 import { searchPostgres } from "../../search/src/postgres.mjs";
 import { transitionEditorialStatus } from "../../search/src/editorial-workflow.mjs";
-import { createSource, createAttestation, linkAttestationToSense } from "../../search/src/source-provenance.mjs";
+import { createSource, createAttestation, linkAttestationToSense, updateSourceRights, verifySource, reviewAttestation } from "../../search/src/source-provenance.mjs";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -140,6 +140,28 @@ async function handleAuthenticated(req, client, context, url) {
   if (req.method === "POST" && url.pathname === "/v1/attestations") {
     const result = await createAttestation(client, context, await readJson(req));
     return { status: 201, body: result };
+  }
+
+  const sourceRightsMatch = /^\/v1\/sources\/([^/]+)\/rights$/u.exec(url.pathname);
+  if (req.method === "PATCH" && sourceRightsMatch) {
+    const result = await updateSourceRights(
+      client, context, decodeURIComponent(sourceRightsMatch[1]), await readJson(req),
+    );
+    return { status: 200, body: result };
+  }
+
+  const sourceVerifyMatch = /^\/v1\/sources\/([^/]+)\/verify$/u.exec(url.pathname);
+  if (req.method === "POST" && sourceVerifyMatch) {
+    const body = await readJson(req);
+    const result = await verifySource(client, context, decodeURIComponent(sourceVerifyMatch[1]), body.verificationStatus);
+    return { status: 200, body: result };
+  }
+
+  const attestationReviewMatch = /^\/v1\/attestations\/([^/]+)\/review$/u.exec(url.pathname);
+  if (req.method === "POST" && attestationReviewMatch) {
+    const body = await readJson(req);
+    const result = await reviewAttestation(client, context, decodeURIComponent(attestationReviewMatch[1]), body.reviewStatus);
+    return { status: 200, body: result };
   }
 
   const linkMatch = /^\/v1\/attestations\/([^/]+)\/senses\/([^/]+)$/u.exec(url.pathname);
