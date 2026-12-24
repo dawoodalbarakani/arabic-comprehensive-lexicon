@@ -179,6 +179,47 @@ paths:
       responses:
         "201": { description: Attestation linked to sense }
 
+  /v1/import:
+    post:
+      parameters:
+        - in: header
+          name: x-acl-tenant-id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: dryRun
+          schema: { type: boolean, default: false }
+      requestBody:
+        required: true
+        content:
+          application/x-ndjson:
+            schema: { type: string, description: One ACL-ENTRY v1.0 JSON object per line }
+      responses:
+        "200": { description: Import validation and persistence summary }
+        "400": { description: Invalid JSON or schema }
+        "403": { description: entry.create permission required }
+        "501": { description: Persistence adapter not configured }
+  /v1/export:
+    get:
+      parameters:
+        - in: header
+          name: x-acl-tenant-id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Rights-filtered ACL-ENTRY NDJSON export
+          headers:
+            x-acl-export-sha256:
+              schema: { type: string }
+            x-acl-export-record-count:
+              schema: { type: integer }
+          content:
+            application/x-ndjson:
+              schema: { type: string }
+        "403": { description: entry.read permission required }
+        "501": { description: Export adapter not configured }
+
 components:
   securitySchemes:
     bearerAuth:
