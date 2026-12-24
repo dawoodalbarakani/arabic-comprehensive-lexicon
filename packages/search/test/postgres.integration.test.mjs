@@ -8,7 +8,8 @@ const migrationPaths = [
   "../../../db/postgresql/001_initial_schema.sql",
   "../../../db/postgresql/002_search_indexes.sql",
   "../../../db/postgresql/003_search_security.sql",
-  "../../../db/postgresql/004_identity_tenancy.sql",\n  "../../../db/postgresql/005_rls.sql",
+  "../../../db/postgresql/004_identity_tenancy.sql",
+  "../../../db/postgresql/005_rls.sql",
 ];
 
 test("PostgreSQL search enforces visibility and per-principal grants before count/page", {
@@ -124,7 +125,7 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
     await client.query("GRANT USAGE ON SCHEMA acl TO acl_rls_test");
     await client.query("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA acl TO acl_rls_test");
 
-    await client.query("BEGIN");
+    await client.query("SAVEPOINT rls_test");
     await client.query(
       "SELECT set_config('acl.tenant_id', $1, true), set_config('acl.principal_id', 'rls-test-user', true)",
       [defaultTenantIdForSearch],
@@ -144,7 +145,8 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
       ),
       (error) => error.code === "42501",
     );
-    await client.query("ROLLBACK");
+    await client.query("ROLLBACK TO SAVEPOINT rls_test");
+    await client.query("RELEASE SAVEPOINT rls_test");
 
     await client.query("INSERT INTO acl.principal(id) VALUES ('acl-identity-test-user')");
     await client.query(
