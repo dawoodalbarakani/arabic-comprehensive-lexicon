@@ -21,38 +21,42 @@ function list(value,name,validator) {
 function confidence(value,name) { if(value!==undefined&&(typeof value!=="number"||!Number.isFinite(value)||value<0||value>1)) invalid(name+" must be between 0 and 1"); }
 function validateEnrichment(patch) {
  if(Object.hasOwn(patch,"roots")) list(patch.roots,"roots",(v,n)=>{
-  object(v,n);if(!ROOT_TYPES.has(v.rootType??"consonantal"))invalid(n+".rootType is invalid");
+  object(v,n);if(Object.keys(v).some(k=>!["text","rootType","relationType","languageCode","confidence","certainty","editorialNote"].includes(k)))invalid(n+" contains unsupported fields");if(!ROOT_TYPES.has(v.rootType??"consonantal"))invalid(n+".rootType is invalid");
   if(v.relationType!==undefined&&!ROOT_RELATIONS.has(v.relationType))invalid(n+".relationType is invalid");
   text(v.text,n+".text",256);if(v.languageCode!==undefined)text(v.languageCode,n+".languageCode",16);
   confidence(v.confidence,n+".confidence");if(v.certainty!==undefined&&!CERTAINTY.has(v.certainty))invalid(n+".certainty is invalid");
   if(v.editorialNote!==undefined)text(v.editorialNote,n+".editorialNote",2000);
  });
  if(Object.hasOwn(patch,"morphology")) list(patch.morphology,"morphology",(v,n)=>{
-  object(v,n);if(!ANALYSIS_TYPES.has(v.analysisType))invalid(n+".analysisType is invalid");
+  object(v,n);if(Object.keys(v).some(k=>!["analysisType","root","pattern","features","clitics","confidence","sourceIds"].includes(k)))invalid(n+" contains unsupported fields");if(!ANALYSIS_TYPES.has(v.analysisType))invalid(n+".analysisType is invalid");
   if(v.root!==undefined)text(v.root,n+".root",256);if(v.pattern!==undefined)text(v.pattern,n+".pattern",256);
   if(v.features!==undefined)object(v.features,n+".features");
-  if(v.clitics!==undefined&&!Array.isArray(v.clitics))invalid(n+".clitics must be an array");
+  if(v.clitics!==undefined&&(!Array.isArray(v.clitics)||v.clitics.some(x=>typeof x!=="string")))invalid(n+".clitics must be an array of strings");
+  if(v.sourceIds!==undefined){if(!Array.isArray(v.sourceIds)||v.sourceIds.length>100)invalid(n+".sourceIds must be an array");for(const id of v.sourceIds)text(id,n+".sourceIds[]",160);}
   confidence(v.confidence,n+".confidence");if(v.sourceNote!==undefined)text(v.sourceNote,n+".sourceNote",2000);
  });
  if(Object.hasOwn(patch,"pronunciations")) list(patch.pronunciations,"pronunciations",(v,n)=>{
-  object(v,n);if(!PRONUNCIATION_SYSTEMS.has(v.system))invalid(n+".system is invalid");
+  object(v,n);if(Object.keys(v).some(k=>!["system","value","variety","region","formId","confidence","sourceIds"].includes(k)))invalid(n+" contains unsupported fields");if(!PRONUNCIATION_SYSTEMS.has(v.system))invalid(n+".system is invalid");
   text(v.value,n+".value",1000);for(const k of ["variety","region"])if(v[k]!==undefined)text(v[k],n+"."+k,128);
   if(v.formId!==undefined)text(v.formId,n+".formId",128);confidence(v.confidence,n+".confidence");
+  if(v.sourceIds!==undefined){if(!Array.isArray(v.sourceIds)||v.sourceIds.length>100)invalid(n+".sourceIds must be an array");for(const id of v.sourceIds)text(id,n+".sourceIds[]",160);}
  });
  if(Object.hasOwn(patch,"etymologies")) list(patch.etymologies,"etymologies",(v,n)=>{
-  object(v,n);if(!ETYMOLOGY_TYPES.has(v.classification))invalid(n+".classification is invalid");
+  object(v,n);if(Object.keys(v).some(k=>!["classification","certainty","explanation","sourceLanguage","sourceForm","sourceIds","competingHypotheses","isPreferred"].includes(k)))invalid(n+" contains unsupported fields");if(!ETYMOLOGY_TYPES.has(v.classification))invalid(n+".classification is invalid");
   if(!CERTAINTY.has(v.certainty))invalid(n+".certainty is invalid");
   for(const k of ["explanation","sourceLanguage","sourceForm"])if(v[k]!==undefined&&v[k]!==null)text(v[k],n+"."+k,4000);
   if(v.sourceIds!==undefined){if(!Array.isArray(v.sourceIds)||v.sourceIds.length>100)invalid(n+".sourceIds must be an array");for(const id of v.sourceIds)text(id,n+".sourceIds[]",160);}
   if(v.isPreferred!==undefined&&typeof v.isPreferred!=="boolean")invalid(n+".isPreferred must be boolean");
+  if(v.competingHypotheses!==undefined&&(!Array.isArray(v.competingHypotheses)||v.competingHypotheses.some(x=>typeof x!=="string")))invalid(n+".competingHypotheses must be an array of strings");
  });
  if(Object.hasOwn(patch,"relations")) list(patch.relations,"relations",(v,n)=>{
-  object(v,n);if(!RELATIONS.has(v.relationType))invalid(n+".relationType is invalid");
+  object(v,n);if(Object.keys(v).some(k=>!["type","targetType","targetId","direction","note","sourceIds","confidence"].includes(k)))invalid(n+" contains unsupported fields");
   if(!["entry","sense"].includes(v.targetType))invalid(n+".targetType is invalid");
   if(!RELATIONS.has(v.type))invalid(n+".type is invalid");
   text(v.targetId,n+".targetId",128);
   if(v.direction!==undefined&&!DIRECTIONS.has(v.direction))invalid(n+".direction is invalid");
   confidence(v.confidence,n+".confidence");if(v.note!==undefined)text(v.note,n+".note",2000);
+  if(v.sourceIds!==undefined){if(!Array.isArray(v.sourceIds)||v.sourceIds.length>100)invalid(n+".sourceIds must be an array");for(const id of v.sourceIds)text(id,n+".sourceIds[]",160);}
  });
  if(Object.hasOwn(patch,"tags")) list(patch.tags,"tags",(v,n)=>{
   object(v,n);if(!TAG_VOCABULARIES.has(v.vocabulary))invalid(n+".vocabulary is invalid");text(v.code,n+".code",128);
@@ -92,7 +96,8 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
    const result=await client.query(
     "INSERT INTO acl.morphology_analysis(entry_id,analysis_type,root_id,pattern_text,features,clitics,confidence,source_note) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8) RETURNING id",
     [entry.id,item.analysisType,rootId,item.pattern??null,JSON.stringify(item.features??{}),JSON.stringify(item.clitics??[]),item.confidence??null,item.sourceNote??null]);
-   payload.morphology.push({analysisType:item.analysisType,...(item.root?{root:item.root}:{}),...(item.pattern?{pattern:item.pattern}:{}),...(item.features?{features:item.features}:{}),...(item.clitics?{clitics:item.clitics}:{}),...(item.confidence!==undefined?{confidence:item.confidence}:{})});
+   const sourceIds=[];for(const publicId of item.sourceIds??[]){const source=await client.query("SELECT id FROM acl.source WHERE public_id=$1 AND tenant_id=$2",[publicId,context.tenantId]);if(source.rows.length!==1){const e=new Error("morphology source is not available in this tenant");e.code="ACL_INVALID_SOURCE_REFERENCE";e.statusCode=422;throw e;}await client.query("INSERT INTO acl.entry_source(entry_id,source_id,contribution_type) VALUES ($1,$2,'morphology') ON CONFLICT DO NOTHING",[entry.id,source.rows[0].id]);sourceIds.push(publicId);}
+   payload.morphology.push({analysisType:item.analysisType,...(item.root?{root:item.root}:{}),...(item.pattern?{pattern:item.pattern}:{}),...(item.features?{features:item.features}:{}),...(item.clitics?{clitics:item.clitics}:{}),...(item.confidence!==undefined?{confidence:item.confidence}:{}),...(sourceIds.length?{sourceIds}:{})});
   }
   changed.push("morphology");
  }
@@ -105,7 +110,8 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
    const result=await client.query(
     "INSERT INTO acl.pronunciation(entry_id,form_id,system,value,variety_code,region_code,confidence) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id",
     [formId?null:entry.id,formId,item.system,item.value,item.variety??null,item.region??null,item.confidence??null]);
-   payload.pronunciations.push({system:item.system,value:item.value,...(item.variety?{variety:item.variety}:{}),...(item.region?{region:item.region}:{}),...(item.confidence!==undefined?{confidence:item.confidence}:{})});
+   const sourceIds=[];for(const publicId of item.sourceIds??[]){const source=await client.query("SELECT id FROM acl.source WHERE public_id=$1 AND tenant_id=$2",[publicId,context.tenantId]);if(source.rows.length!==1){const e=new Error("pronunciation source is not available in this tenant");e.code="ACL_INVALID_SOURCE_REFERENCE";e.statusCode=422;throw e;}sourceIds.push(publicId);}
+   payload.pronunciations.push({system:item.system,value:item.value,...(item.variety?{variety:item.variety}:{}),...(item.region?{region:item.region}:{}),...(sourceIds.length?{sourceIds}:{}),...(item.confidence!==undefined?{confidence:item.confidence}:{})});
   }
   changed.push("pronunciations");
  }
@@ -123,7 +129,7 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
     await client.query("INSERT INTO acl.entry_source(entry_id,source_id,contribution_type) VALUES ($1,$2,'etymology') ON CONFLICT DO NOTHING",[entry.id,source.rows[0].id]);
     sourceIds.push(publicId);
    }
-   payload.etymologies.push({...item,sourceIds});
+   payload.etymologies.push({classification:item.classification,certainty:item.certainty,...(item.explanation?{explanation:item.explanation}:{}),...(item.sourceLanguage?{sourceLanguage:item.sourceLanguage}:{}),...(item.sourceForm?{sourceForm:item.sourceForm}:{}),...(sourceIds.length?{sourceIds}:{}),...(item.competingHypotheses?.length?{competingHypotheses:item.competingHypotheses}:{})});
   }
   changed.push("etymologies");
  }
@@ -144,7 +150,8 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
    if(targetEntryId===entry.id){const e=new Error("self relation is not allowed at entry scope");e.code="ACL_INVALID_RELATION_TARGET";e.statusCode=422;throw e;}
    await client.query("INSERT INTO acl.lexical_relation(relation_type,source_entry_id,target_entry_id,target_sense_id,direction,confidence,note) VALUES ($1,$2,$3,$4,$5,$6,$7)",
     [relation.type,entry.id,targetEntryId,targetSenseId,relation.direction??"outgoing",relation.confidence??null,relation.note??null]);
-   payload.relations.push({...relation});
+   const sourceIds=[];for(const publicId of relation.sourceIds??[]){const source=await client.query("SELECT id FROM acl.source WHERE public_id=$1 AND tenant_id=$2",[publicId,context.tenantId]);if(source.rows.length!==1){const e=new Error("relation source is not available in this tenant");e.code="ACL_INVALID_SOURCE_REFERENCE";e.statusCode=422;throw e;}sourceIds.push(publicId);}
+   payload.relations.push({type:relation.type,targetType:relation.targetType,targetId:relation.targetId,...(relation.direction?{direction:relation.direction}:{}),...(relation.note?{note:relation.note}:{}),...(sourceIds.length?{sourceIds}:{}),...(relation.confidence!==undefined?{confidence:relation.confidence}:{})});
   }
   changed.push("relations");
  }
