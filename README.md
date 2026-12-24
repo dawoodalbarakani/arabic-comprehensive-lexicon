@@ -23,6 +23,9 @@
 9. [سياسة البحث العربي ACL-SEARCH](docs/06-SEARCH-v1.0.md)
 10. [محرك البحث المرجعي](docs/08-SEARCH-ENGINE-v1.0.md)
 11. [تكامل البحث مع PostgreSQL](docs/09-SEARCH-POSTGRESQL-v1.0.md)
+12. [أمن البحث](docs/10-SEARCH-SECURITY-v1.0.md)
+13. [نموذج الهوية والمستأجرين والأدوار](docs/11-IDENTITY-TENANCY-v1.0.md)
+14. [ترحيل الهوية والمستأجرين](db/postgresql/004_identity_tenancy.sql)
 
 ## مبادئ غير قابلة للتفاوض
 - التوثيق قبل الاعتماد، وإظهار درجة اليقين ومصدر كل ادعاء قابل للتحقق.
