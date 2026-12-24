@@ -21,7 +21,7 @@ function hasAudience(aud, expected) {
  */
 export async function resolveTrustedRequestContext({
   token,
-  tenantKey,
+  tenantId,
   verifyToken,
   client,
   issuer,
@@ -29,7 +29,7 @@ export async function resolveTrustedRequestContext({
   now = () => Math.floor(Date.now() / 1000),
 }) {
   if (typeof token !== "string" || token.length === 0) fail("token is required");
-  if (typeof tenantKey !== "string" || tenantKey.trim() === "") fail("tenantKey is required");
+  if (typeof tenantId !== "string" || tenantId.trim() === "") fail("tenantId is required");
   if (typeof verifyToken !== "function") fail("verifyToken must be a cryptographic verifier");
   if (!client || typeof client.query !== "function") fail("client must expose query(text, values)");
   if (typeof issuer !== "string" || !issuer) fail("issuer is required");
@@ -61,7 +61,7 @@ export async function resolveTrustedRequestContext({
         AND p.status = 'active'
         AND p.id = $2
       LIMIT 1`,
-    [tenantKey, principalId],
+    [tenantId, principalId],
   );
   if (membership.rows.length !== 1) {
     const error = new Error("active tenant membership required");
