@@ -4,7 +4,7 @@ function fail(message) {
   throw new TypeError(message);
 }
 
-function hasAudience(aud, expected) {
+function invalidToken(message) {\n  const error = new Error(message);\n  error.code = "ACL_INVALID_TOKEN";\n  error.statusCode = 401;\n  throw error;\n}\n\nfunction hasAudience(aud, expected) {
   return Array.isArray(aud) ? aud.includes(expected) : aud === expected;
 }
 
@@ -35,18 +35,18 @@ export async function resolveTrustedRequestContext({
   if (typeof issuer !== "string" || !issuer) fail("issuer is required");
   if (typeof audience !== "string" || !audience) fail("audience is required");
 
-  const claims = await verifyToken(token);
-  if (!claims || typeof claims !== "object" || Array.isArray(claims)) fail("verified claims must be an object");
+  let claims;\n  try {\n    claims = await verifyToken(token);\n  } catch {\n    invalidToken("token signature or issuer validation failed");\n  }
+  if (!claims || typeof claims !== "object" || Array.isArray(claims)) invalidToken("verified claims must be an object");
   for (const name of REQUIRED) {
-    if (claims[name] === undefined || claims[name] === null || claims[name] === "") fail(`token claim ${name} is required`);
+    if (claims[name] === undefined || claims[name] === null || claims[name] === "") invalidToken(`token claim ${name} is required`);
   }
-  if (claims.iss !== issuer) fail("token issuer mismatch");
-  if (!hasAudience(claims.aud, audience)) fail("token audience mismatch");
-  if (!Number.isFinite(claims.exp) || claims.exp <= now()) fail("token is expired");
+  if (claims.iss !== issuer) invalidToken("token issuer mismatch");
+  if (!hasAudience(claims.aud, audience)) invalidToken("token audience mismatch");
+  if (!Number.isFinite(claims.exp) || claims.exp <= now()) invalidToken("token is expired");
   if (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf > now())) {
     fail("token is not active yet");
   }
-  if (typeof claims.sub !== "string" || claims.sub.trim() === "") fail("token subject is invalid");
+  if (typeof claims.sub !== "string" || claims.sub.trim() === "") invalidToken("token subject is invalid");
 
   // Issuer-scoped stable subject prevents collisions across identity providers.
   const principalId = `oidc:${claims.iss}:${claims.sub}`;
