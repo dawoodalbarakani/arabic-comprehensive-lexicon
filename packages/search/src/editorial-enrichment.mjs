@@ -77,12 +77,9 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
   payload.extensions ??= {}; payload.extensions.aclEditorialEnrichment ??= {}; payload.extensions.aclEditorialEnrichment.roots=[];
   for(const root of patch.roots) {
    const language=root.languageCode??"ar", key=normalizeStrict(root.text);
-   let result=await client.query(
-    "INSERT INTO acl.root(root_text,search_key,language_code,root_type) VALUES ($1,$2,$3,$4) ON CONFLICT(language_code,search_key) DO NOTHING RETURNING id",
-    [root.text,key,language,root.rootType??"consonantal"]);
-   let rootId=result.rows[0]?.id;
-   if(!rootId){result=await client.query("SELECT id FROM acl.root WHERE language_code=$1 AND search_key=$2",[language,key]);rootId=result.rows[0]?.id;}
-   if(!rootId)throw new Error("root upsert failed");
+   const result=await client.query("SELECT id,root_type FROM acl.root WHERE language_code=$1 AND search_key=$2",[language,key]);
+   const rootId=result.rows[0]?.id;
+   if(!rootId){const e=new Error("root is not present in the controlled root registry");e.code="ACL_INVALID_ROOT_REFERENCE";e.statusCode=422;throw e;}
    const relationType=root.relationType??"root_of";
    await client.query("INSERT INTO acl.entry_root(entry_id,root_id,relation_type,confidence,certainty_code,editorial_note) VALUES ($1,$2,$3,$4,$5,$6)",
     [entry.id,rootId,relationType,root.confidence??null,root.certainty??null,root.editorialNote??null]);
