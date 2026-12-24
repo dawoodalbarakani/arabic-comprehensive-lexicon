@@ -42,3 +42,9 @@
 - إضافة اختبارات تكامل لفصل النتائج حسب principal ومنع تسرب المسودات.
 
 هذه دفعة مراجعة، وليست نظام هوية أو RBAC مؤسسياً كاملاً.
+
+
+## ACL-EDITORIAL-ENRICHMENT v1.0
+- Extend tenant-scoped editorial PATCH to roots, morphology, pronunciations, etymology hypotheses, lexical relations and controlled vocabulary tags.
+- Preserve ACL-ENTRY schema compatibility by placing non-core root-link metadata under namespaced extensions.
+- Validate tenant ownership of relation targets, source references and form references; preserve optimistic versioning and atomic snapshot/audit updates.
