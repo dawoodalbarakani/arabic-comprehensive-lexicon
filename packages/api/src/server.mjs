@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { createPostgresExchangeAdapter } from "./postgres-exchange.mjs";
 import { createOidcVerifier } from "./oidc.mjs";
 import { URL } from "node:url";
+import { StringDecoder } from "node:string_decoder";
 import { withTenantTransaction } from "../../search/src/identity/tenant-transaction.mjs";
 import { resolveTrustedRequestContext } from "../../search/src/identity/context.mjs";
 import { searchPostgres } from "../../search/src/postgres.mjs";
@@ -64,6 +65,7 @@ async function* readNdjsonLines(req, maxTotalBytes = 50 * 1024 * 1024) {
   }
   let buffer = "";
   let total = 0;
+  const decoder = new StringDecoder("utf8");
   for await (const chunk of req) {
     total += chunk.length;
     if (total > maxTotalBytes) {
@@ -72,7 +74,7 @@ async function* readNdjsonLines(req, maxTotalBytes = 50 * 1024 * 1024) {
       error.code = "ACL_BODY_TOO_LARGE";
       throw error;
     }
-    buffer += chunk.toString("utf8");
+    buffer += decoder.write(chunk);
     let newline;
     while ((newline = buffer.indexOf("\n")) >= 0) {
       const line = buffer.slice(0, newline).replace(/\r$/u, "");
@@ -85,6 +87,13 @@ async function* readNdjsonLines(req, maxTotalBytes = 50 * 1024 * 1024) {
       }
       yield line;
     }
+  }
+  buffer += decoder.end();
+  if (Buffer.byteLength(buffer, "utf8") > 1_000_000) {
+    const error = new Error("NDJSON record too large");
+    error.statusCode = 413;
+    error.code = "ACL_RECORD_TOO_LARGE";
+    throw error;
   }
   if (buffer.length > 0) yield buffer;
 }
