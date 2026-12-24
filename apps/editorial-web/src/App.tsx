@@ -19,9 +19,10 @@ import {
   TableRow,
   Tag,
   TextArea,
+  TextInput,
   Theme,
 } from "@carbon/react";
-import { AclApiClient, type AuthAdapter, type EntryDetail, type SearchResult } from "./api";
+import { AclApiClient, type AuthAdapter, type EntryDetail, type SearchResult, type ReviewQueueItem } from "./api";
 
 type Language = "ar" | "en";
 
@@ -99,6 +100,17 @@ export function App({ auth, apiBaseUrl = "" }: AppProps) {
   const [busy, setBusy] = useState(false);
   const [targetStatus, setTargetStatus] = useState("under_review");
   const [note, setNote] = useState("");
+  const [reviewQueue, setReviewQueue] = useState<ReviewQueueItem[]>([]);
+  const [sourcePublicId, setSourcePublicId] = useState("");
+  const [sourceTitle, setSourceTitle] = useState("");
+  const [sourceType, setSourceType] = useState("book");
+  const [rightsStatus, setRightsStatus] = useState("unknown");
+  const [licenseName, setLicenseName] = useState("");
+  const [createdSourceId, setCreatedSourceId] = useState("");
+  const [attestationPublicId, setAttestationPublicId] = useState("");
+  const [attestationSourceId, setAttestationSourceId] = useState("");
+  const [attestationText, setAttestationText] = useState("");
+  const [attestationLocator, setAttestationLocator] = useState("");
   const t = copy[language];
   const api = useMemo(() => auth ? new AclApiClient(apiBaseUrl, auth) : null, [apiBaseUrl, auth]);
 
@@ -152,6 +164,63 @@ export function App({ auth, apiBaseUrl = "" }: AppProps) {
       setNote("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Request failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+
+  async function loadReviewQueue() {
+    if (!api) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await api.getReviewQueue();
+      setReviewQueue(response.entries);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Review queue failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitSource() {
+    if (!api) return;
+    setBusy(true);
+    setError("");
+    try {
+      const created = await api.createSource({
+        publicId: sourcePublicId,
+        sourceType,
+        title: sourceTitle,
+        rightsStatus,
+        ...(licenseName ? { licenseName } : {}),
+      });
+      setCreatedSourceId(created.id);
+      setAttestationSourceId(created.id);
+      setMessage("Source created");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Source creation failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitAttestation() {
+    if (!api) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.createAttestation({
+        publicId: attestationPublicId,
+        sourceId: attestationSourceId,
+        originalText: attestationText,
+        locator: attestationLocator,
+      });
+      setMessage("Attestation created");
+      setAttestationText("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Attestation creation failed");
     } finally {
       setBusy(false);
     }
