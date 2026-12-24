@@ -69,7 +69,7 @@ test("PostgreSQL search enforces visibility and per-principal grants before coun
     assert.deepEqual(unrelated.results.map((row) => row.public_id), ["ACL-SEC-IT-3"]);
 
     const page = await searchPostgres(client, "كتاب", {
-      access: { principalId: "editor-c" }, page: 2, pageSize: 1,
+      access: { principalId: "editor-c", tenantId: defaultTenantIdForSearch }, page: 2, pageSize: 1,
     });
     assert.equal(page.pagination.total, 1);
     assert.equal(page.results.length, 0);
