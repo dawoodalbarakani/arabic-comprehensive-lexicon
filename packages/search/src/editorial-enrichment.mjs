@@ -21,11 +21,12 @@ function list(value,name,validator) {
 function confidence(value,name) { if(value!==undefined&&(typeof value!=="number"||!Number.isFinite(value)||value<0||value>1)) invalid(name+" must be between 0 and 1"); }
 function validateEnrichment(patch) {
  if(Object.hasOwn(patch,"roots")) list(patch.roots,"roots",(v,n)=>{
-  object(v,n);if(Object.keys(v).some(k=>!["text","rootType","relationType","languageCode","confidence","certainty","editorialNote"].includes(k)))invalid(n+" contains unsupported fields");if(!ROOT_TYPES.has(v.rootType??"consonantal"))invalid(n+".rootType is invalid");
+  object(v,n);if(Object.keys(v).some(k=>!["text","rootType","relationType","languageCode","confidence","certainty","editorialNote","sourceIds"].includes(k)))invalid(n+" contains unsupported fields");if(!ROOT_TYPES.has(v.rootType??"consonantal"))invalid(n+".rootType is invalid");
   if(v.relationType!==undefined&&!ROOT_RELATIONS.has(v.relationType))invalid(n+".relationType is invalid");
   text(v.text,n+".text",256);if(v.languageCode!==undefined)text(v.languageCode,n+".languageCode",16);
   confidence(v.confidence,n+".confidence");if(v.certainty!==undefined&&!CERTAINTY.has(v.certainty))invalid(n+".certainty is invalid");
   if(v.editorialNote!==undefined)text(v.editorialNote,n+".editorialNote",2000);
+  if(v.sourceIds!==undefined){if(!Array.isArray(v.sourceIds)||v.sourceIds.length>100)invalid(n+".sourceIds must be an array");for(const id of v.sourceIds)text(id,n+".sourceIds[]",160);}
  });
  if(Object.hasOwn(patch,"morphology")) list(patch.morphology,"morphology",(v,n)=>{
   object(v,n);if(Object.keys(v).some(k=>!["analysisType","root","pattern","features","clitics","confidence","sourceIds"].includes(k)))invalid(n+" contains unsupported fields");if(!ANALYSIS_TYPES.has(v.analysisType))invalid(n+".analysisType is invalid");
@@ -71,6 +72,7 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
  validateEnrichment(patch);
  const changed=[];
  if(Object.hasOwn(patch,"roots")) {
+  await client.query("DELETE FROM acl.entry_root_source WHERE entry_id=$1",[entry.id]);
   await client.query("DELETE FROM acl.entry_root WHERE entry_id=$1",[entry.id]);
   payload.extensions ??= {}; payload.extensions.aclEditorialEnrichment ??= {}; payload.extensions.aclEditorialEnrichment.roots=[];
   for(const root of patch.roots) {
@@ -81,9 +83,11 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
    let rootId=result.rows[0]?.id;
    if(!rootId){result=await client.query("SELECT id FROM acl.root WHERE language_code=$1 AND search_key=$2",[language,key]);rootId=result.rows[0]?.id;}
    if(!rootId)throw new Error("root upsert failed");
+   const relationType=root.relationType??"root_of";
    await client.query("INSERT INTO acl.entry_root(entry_id,root_id,relation_type,confidence,certainty_code,editorial_note) VALUES ($1,$2,$3,$4,$5,$6)",
-    [entry.id,rootId,root.relationType??"root_of",root.confidence??null,root.certainty??null,root.editorialNote??null]);
-   payload.extensions.aclEditorialEnrichment.roots.push({text:root.text,normalizedSearchKey:key,language,rootType:root.rootType??"consonantal",relationType:root.relationType??"root_of",...(root.confidence!==undefined?{confidence:root.confidence}:{}),...(root.certainty?{certainty:root.certainty}:{}),...(root.editorialNote?{editorialNote:root.editorialNote}:{})});
+    [entry.id,rootId,relationType,root.confidence??null,root.certainty??null,root.editorialNote??null]);
+   const sourceIds=[];for(const publicId of root.sourceIds??[]){const linked=await client.query("INSERT INTO acl.entry_root_source(entry_id,root_id,relation_type,source_id) SELECT $1,$2,$3,id FROM acl.source WHERE public_id=$4 AND tenant_id=$5 RETURNING source_id",[entry.id,rootId,relationType,publicId,context.tenantId]);if(linked.rows.length!==1){const e=new Error("root source is not available in this tenant");e.code="ACL_INVALID_SOURCE_REFERENCE";e.statusCode=422;throw e;}sourceIds.push(publicId);}
+   payload.extensions.aclEditorialEnrichment.roots.push({text:root.text,normalizedSearchKey:key,language,rootType:root.rootType??"consonantal",relationType,...(root.confidence!==undefined?{confidence:root.confidence}:{}),...(root.certainty?{certainty:root.certainty}:{}),...(root.editorialNote?{editorialNote:root.editorialNote}:{}),...(sourceIds.length?{sourceIds}:{})});
   }
   changed.push("roots");
  }
@@ -117,17 +121,17 @@ export async function applyEditorialEnrichment(client,context,entry,payload,patc
   changed.push("pronunciations");
  }
  if(Object.hasOwn(patch,"etymologies")) {
+  await client.query("DELETE FROM acl.etymology_source es USING acl.etymology_hypothesis h WHERE es.hypothesis_id=h.id AND h.entry_id=$1",[entry.id]);
   await client.query("DELETE FROM acl.etymology_hypothesis WHERE entry_id=$1",[entry.id]);
-  await client.query("DELETE FROM acl.entry_source WHERE entry_id=$1 AND contribution_type='etymology'",[entry.id]);
   payload.etymologies=[];
   for(const item of patch.etymologies) {
-   await client.query("INSERT INTO acl.etymology_hypothesis(entry_id,classification,explanation,source_language,source_form,certainty_code,is_preferred) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+   const hypothesis=await client.query("INSERT INTO acl.etymology_hypothesis(entry_id,classification,explanation,source_language,source_form,certainty_code,is_preferred) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id",
     [entry.id,item.classification,item.explanation??null,item.sourceLanguage??null,item.sourceForm??null,item.certainty,false]);
    const sourceIds=[];
    for(const publicId of item.sourceIds??[]) {
     const source=await client.query("SELECT id FROM acl.source WHERE public_id=$1 AND tenant_id=$2",[publicId,context.tenantId]);
     if(source.rows.length!==1){const e=new Error("etymology source is not available in this tenant");e.code="ACL_INVALID_SOURCE_REFERENCE";e.statusCode=422;throw e;}
-    await client.query("INSERT INTO acl.entry_source(entry_id,source_id,contribution_type) VALUES ($1,$2,'etymology') ON CONFLICT DO NOTHING",[entry.id,source.rows[0].id]);
+    await client.query("INSERT INTO acl.etymology_source(hypothesis_id,source_id) VALUES ($1,$2) ON CONFLICT DO NOTHING",[hypothesis.rows[0].id,source.rows[0].id]);
     sourceIds.push(publicId);
    }
    payload.etymologies.push({classification:item.classification,certainty:item.certainty,...(item.explanation?{explanation:item.explanation}:{}),...(item.sourceLanguage?{sourceLanguage:item.sourceLanguage}:{}),...(item.sourceForm?{sourceForm:item.sourceForm}:{}),...(sourceIds.length?{sourceIds}:{}),...(item.competingHypotheses?.length?{competingHypotheses:item.competingHypotheses}:{})});
