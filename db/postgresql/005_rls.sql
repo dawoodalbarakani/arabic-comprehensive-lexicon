@@ -152,7 +152,10 @@ CREATE POLICY pronunciation_tenant_isolation ON acl.pronunciation
 -- Entry-source association is tenant-owned at both endpoints.
 ALTER TABLE acl.entry_source ENABLE ROW LEVEL SECURITY;
 ALTER TABLE acl.entry_source FORCE ROW LEVEL SECURITY;
-CREATE POLICY entry_source_entry_tenant_isolation ON acl.entry_source\n  USING (EXISTS (SELECT 1 FROM acl.lexical_entry e WHERE e.id=entry_source.entry_id AND e.tenant_id=acl.current_tenant_id()))\n  WITH CHECK (EXISTS (SELECT 1 FROM acl.lexical_entry e WHERE e.id=entry_source.entry_id AND e.tenant_id=acl.current_tenant_id()));\nCREATE POLICY entry_source_source_tenant_isolation ON acl.entry_source
+CREATE POLICY entry_source_entry_tenant_isolation ON acl.entry_source
+  USING (EXISTS (SELECT 1 FROM acl.lexical_entry e WHERE e.id=entry_source.entry_id AND e.tenant_id=acl.current_tenant_id()))
+  WITH CHECK (EXISTS (SELECT 1 FROM acl.lexical_entry e WHERE e.id=entry_source.entry_id AND e.tenant_id=acl.current_tenant_id()));
+CREATE POLICY entry_source_source_tenant_isolation ON acl.entry_source
   AS RESTRICTIVE
   USING (
     EXISTS (SELECT 1 FROM acl.lexical_entry e WHERE e.id=entry_source.entry_id AND e.tenant_id=acl.current_tenant_id())
