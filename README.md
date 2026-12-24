@@ -75,3 +75,6 @@
 
 - [واجهة HTTP API](docs/18-API-v1.0.md)
 - [OpenAPI 3.1](docs/openapi-v1.yaml)
+
+- [جودة المحتوى وتقييم البحث](docs/19-QUALITY-EVALUATION-v1.0.md)
+- [مجموعة اختبار البحث الاصطناعية](tests/quality/gold-search.json)
