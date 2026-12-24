@@ -1,4 +1,5 @@
-const REQUIRED = ["iss", "sub", "aud", "exp"];\nconst TRUSTED_CONTEXT = Symbol("acl.trusted-request-context");
+const REQUIRED = ["iss", "sub", "aud", "exp"];
+const TRUSTED_CONTEXT = Symbol("acl.trusted-request-context");
 
 function fail(message) {
   throw new TypeError(message);
