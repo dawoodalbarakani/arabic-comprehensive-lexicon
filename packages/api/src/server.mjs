@@ -260,6 +260,15 @@ async function handleAuthenticated(req, client, context, url, exchangeAdapter) {
     return { status: 200, body: result.rows[0] };
   }
 
+  const reviewMatch = /^\\/v1\\/entries\\/([^/]+)\\/reviews$/u.exec(url.pathname);
+  if (req.method === "POST" && reviewMatch) {
+    const body = await readJson(req);
+    const result = await recordEditorialReview(
+      client, context, decodeURIComponent(reviewMatch[1]), body,
+    );
+    return { status: 200, body: result };
+  }
+
   const transitionMatch = /^\/v1\/entries\/([^/]+)\/transitions$/u.exec(url.pathname);
   if (req.method === "POST" && transitionMatch) {
     const body = await readJson(req);
