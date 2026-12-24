@@ -1,0 +1,190 @@
+import { createServer } from "node:http";
+import { URL } from "node:url";
+import { withTenantTransaction } from "../search/src/identity/tenant-transaction.mjs";
+import { resolveTrustedRequestContext } from "../search/src/identity/context.mjs";
+import { searchPostgres } from "../search/src/postgres.mjs";
+import { transitionEditorialStatus } from "../search/src/editorial-workflow.mjs";
+import { createSource, createAttestation, linkAttestationToSense } from "../search/src/source-provenance.mjs";
+
+const MAX_BODY_BYTES = 64 * 1024;
+
+function json(res, status, value) {
+  const body = JSON.stringify(value);
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(body),
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+  });
+  res.end(body);
+}
+
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) {
+      const error = new Error("request body too large");
+      error.statusCode = 413;
+      error.code = "ACL_BODY_TOO_LARGE";
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  if (size === 0) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    const error = new Error("invalid JSON body");
+    error.statusCode = 400;
+    error.code = "ACL_INVALID_JSON";
+    throw error;
+  }
+}
+
+function bearerToken(req) {
+  const header = req.headers.authorization;
+  if (typeof header !== "string") return null;
+  const match = /^Bearer\s+(.+)$/iu.exec(header);
+  return match?.[1] ?? null;
+}
+
+function errorResponse(error) {
+  const status = error.statusCode ??
+    (error.code === "ACL_MEMBERSHIP_REQUIRED" ? 403 :
+      error.code === "ACL_PERMISSION_DENIED" ? 403 :
+        error.code === "ACL_ENTRY_NOT_FOUND" || error.code === "ACL_SOURCE_NOT_FOUND" ? 404 : 500);
+  return {
+    status,
+    body: {
+      error: error.code ?? "ACL_INTERNAL_ERROR",
+      message: status === 500 ? "internal server error" : error.message,
+    },
+  };
+}
+
+async function handleAuthenticated(req, client, context, url) {
+  if (req.method === "GET" && url.pathname === "/v1/search") {
+    const query = url.searchParams.get("q") ?? "";
+    const page = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("pageSize") ?? 20);
+    const filters = {};
+    const languageCode = url.searchParams.get("language");
+    const entryType = url.searchParams.get("entryType");
+    if (languageCode) filters.languageCode = languageCode;
+    if (entryType) filters.entryType = entryType;
+    const result = await searchPostgres(client, query, {
+      access: { principalId: context.principalId, tenantId: context.tenantId },
+      page, pageSize, filters,
+    });
+    return { status: 200, body: result };
+  }
+
+  const entryMatch = /^\/v1\/entries\/([^/]+)$/u.exec(url.pathname);
+  if (req.method === "GET" && entryMatch) {
+    const publicId = decodeURIComponent(entryMatch[1]);
+    const result = await client.query(
+      `SELECT e.public_id, e.entry_type, e.editorial_status, e.version_no,
+              l.text_original AS lemma,
+              COALESCE(jsonb_agg(DISTINCT jsonb_build_object(
+                'id', s.public_id, 'status', s.status, 'partOfSpeech', s.part_of_speech,
+                'definitions', COALESCE((
+                  SELECT jsonb_agg(jsonb_build_object('language', d.language_code, 'text', d.definition_text, 'audience', d.audience))
+                  FROM acl.definition d WHERE d.sense_id=s.id
+                ), '[]'::jsonb)
+              )) FILTER (WHERE s.id IS NOT NULL), '[]'::jsonb) AS senses
+         FROM acl.lexical_entry e
+         LEFT JOIN acl.lemma l ON l.entry_id=e.id
+         LEFT JOIN acl.sense s ON s.entry_id=e.id
+        WHERE e.public_id=$1 AND e.tenant_id=$2
+          AND ((e.editorial_status='published' AND e.visibility='public')
+            OR EXISTS (SELECT 1 FROM acl.entry_access_grant g WHERE g.entry_id=e.id AND g.principal_id=$3 AND g.permission_code='read')
+            OR EXISTS (
+              SELECT 1 FROM acl.membership_role mr
+              JOIN acl.role_permission rp ON rp.tenant_id=mr.tenant_id AND rp.role_id=mr.role_id
+              WHERE mr.tenant_id=e.tenant_id AND mr.principal_id=$3
+                AND rp.permission_code='entry.read'
+            ))
+        GROUP BY e.id, l.text_original`,
+      [publicId, context.tenantId, context.principalId],
+    );
+    if (result.rows.length !== 1) {
+      return { status: 404, body: { error: "ACL_ENTRY_NOT_FOUND", message: "lexical entry not found" } };
+    }
+    return { status: 200, body: result.rows[0] };
+  }
+
+  const transitionMatch = /^\/v1\/entries\/([^/]+)\/transitions$/u.exec(url.pathname);
+  if (req.method === "POST" && transitionMatch) {
+    const body = await readJson(req);
+    const result = await transitionEditorialStatus(
+      client, context, decodeURIComponent(transitionMatch[1]), body.toStatus,
+      { expectedVersion: body.expectedVersion, note: body.note },
+    );
+    return { status: 200, body: result };
+  }
+
+  if (req.method === "POST" && url.pathname === "/v1/sources") {
+    const result = await createSource(client, context, await readJson(req));
+    return { status: 201, body: result };
+  }
+
+  if (req.method === "POST" && url.pathname === "/v1/attestations") {
+    const result = await createAttestation(client, context, await readJson(req));
+    return { status: 201, body: result };
+  }
+
+  const linkMatch = /^\/v1\/attestations\/([^/]+)\/senses\/([^/]+)$/u.exec(url.pathname);
+  if (req.method === "POST" && linkMatch) {
+    const body = await readJson(req);
+    const result = await linkAttestationToSense(
+      client, context, decodeURIComponent(linkMatch[1]), decodeURIComponent(linkMatch[2]),
+      body.relevanceNote ?? null,
+    );
+    return { status: 201, body: result };
+  }
+
+  return { status: 404, body: { error: "ACL_ROUTE_NOT_FOUND", message: "route not found" } };
+}
+
+/**
+ * Create an HTTP server. The caller owns listening, TLS termination, shutdown,
+ * rate limiting and production DB pool configuration.
+ */
+export function createAclHttpServer({ pool, verifyToken, issuer, audience }) {
+  if (!pool || typeof pool.connect !== "function") throw new TypeError("a PostgreSQL Pool is required");
+  if (typeof verifyToken !== "function") throw new TypeError("cryptographic verifyToken is required");
+  if (!issuer || !audience) throw new TypeError("issuer and audience are required");
+
+  return createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", "http://acl.local");
+    if (req.method === "GET" && url.pathname === "/healthz") {
+      return json(res, 200, { status: "ok", service: "acl-api" });
+    }
+
+    const token = bearerToken(req);
+    const tenantId = req.headers["x-acl-tenant-id"];
+    if (!token) return json(res, 401, { error: "ACL_UNAUTHENTICATED", message: "bearer token required" });
+    if (typeof tenantId !== "string" || tenantId.trim() === "") {
+      return json(res, 400, { error: "ACL_TENANT_REQUIRED", message: "x-acl-tenant-id required" });
+    }
+
+    try {
+      const result = await withTenantTransaction(pool, { tenantId }, async (client) => {
+        const context = await resolveTrustedRequestContext({
+          token, tenantId, verifyToken, client, issuer, audience,
+        });
+        await client.query(
+          "SELECT set_config('acl.principal_id', $1, true)",
+          [context.principalId],
+        );
+        return handleAuthenticated(req, client, context, url);
+      });
+      return json(res, result.status, result.body);
+    } catch (error) {
+      const mapped = errorResponse(error);
+      return json(res, mapped.status, mapped.body);
+    }
+  });
+}
