@@ -18,6 +18,7 @@ function fixtureClient(){
   if(sql.includes("SELECT id FROM acl.root"))return {rows:[{id:"root-uuid"}]};
   if(sql.includes("INSERT INTO acl.morphology_analysis"))return {rows:[{id:"morph-uuid"}]};
   if(sql.includes("INSERT INTO acl.pronunciation"))return {rows:[{id:"pron-uuid"}]};
+  if(sql.includes("RETURNING id,public_id,status"))return {rows:[{id:"sense-uuid",public_id:values[0],status:"draft"}]};
   if(sql.includes("INSERT INTO acl.etymology_hypothesis"))return {rows:[]};
   if(sql.includes("INSERT INTO acl.entry_tag"))return {rows:[{tag_id:"tag-uuid"}]};
   if(sql.includes("SELECT id FROM acl.sense WHERE public_id"))return {rows:[{id:"sense-uuid"}]};
