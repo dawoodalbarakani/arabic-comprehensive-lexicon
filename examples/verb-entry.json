@@ -1,0 +1,105 @@
+{
+  "id": "ACL-LEX-000002",
+  "schemaVersion": "1.0",
+  "entryType": "word",
+  "lemma": {
+    "text": "كَتَبَ",
+    "normalizedSearchKey": "كتب",
+    "language": "ar",
+    "script": "Arab",
+    "displayDiacritics": true
+  },
+  "forms": [
+    {
+      "id": "ACL-FRM-000002",
+      "text": "يَكْتُبُ",
+      "formType": "inflected",
+      "features": {
+        "tense": "present",
+        "person": "third",
+        "number": "singular",
+        "gender": "masculine"
+      }
+    },
+    {
+      "id": "ACL-FRM-000003",
+      "text": "اُكْتُبْ",
+      "formType": "inflected",
+      "features": {
+        "mood": "imperative",
+        "person": "second",
+        "number": "singular"
+      }
+    }
+  ],
+  "partOfSpeech": [
+    "verb"
+  ],
+  "morphology": [
+    {
+      "analysisType": "root_pattern",
+      "root": "ك ت ب",
+      "pattern": "فَعَلَ",
+      "confidence": 0.99
+    },
+    {
+      "analysisType": "inflection",
+      "features": {
+        "transitivity": "transitive",
+        "aspect": "perfective"
+      }
+    }
+  ],
+  "pronunciations": [
+    {
+      "system": "IPA",
+      "value": "/ˈkataba/",
+      "variety": "الفصحى المعاصرة"
+    }
+  ],
+  "senses": [
+    {
+      "id": "ACL-SNS-000002",
+      "definition": {
+        "ar": "خطَّ حروفاً أو كلماتٍ لتسجيل كلام أو معلومات على سطح أو وسيط.",
+        "en": "To form letters or words to record language or information."
+      },
+      "domains": [
+        "language",
+        "communication"
+      ],
+      "status": "draft",
+      "examples": [
+        {
+          "text": "كتب الباحث نتائج التجربة.",
+          "exampleType": "editorial"
+        }
+      ]
+    }
+  ],
+  "etymologies": [
+    {
+      "classification": "inherited_arabic",
+      "certainty": "E1",
+      "sourceIds": []
+    }
+  ],
+  "relations": [],
+  "editorial": {
+    "status": "draft",
+    "history": [
+      {
+        "status": "draft",
+        "at": "2026-12-24T00:00:00Z",
+        "actor": "acl-editorial",
+        "reason": "نموذج توضيحي."
+      }
+    ]
+  },
+  "metadata": {
+    "createdAt": "2026-12-24T00:00:00Z",
+    "updatedAt": "2026-12-24T00:00:00Z",
+    "language": "ar",
+    "revision": 1
+  }
+}

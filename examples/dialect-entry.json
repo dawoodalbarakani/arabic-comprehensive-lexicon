@@ -1,0 +1,71 @@
+{
+  "id": "ACL-LEX-000004",
+  "schemaVersion": "1.0",
+  "entryType": "word",
+  "lemma": {
+    "text": "إيش",
+    "normalizedSearchKey": "ايش",
+    "language": "ar",
+    "script": "Arab",
+    "displayDiacritics": false
+  },
+  "forms": [
+    {
+      "id": "ACL-FRM-000004",
+      "text": "وش",
+      "formType": "dialectal_variant",
+      "region": [
+        "Arabian Peninsula"
+      ]
+    }
+  ],
+  "partOfSpeech": [
+    "pronoun",
+    "other"
+  ],
+  "senses": [
+    {
+      "id": "ACL-SNS-000006",
+      "definition": {
+        "ar": "أداة استفهام تُستعمل للسؤال عن الشيء أو الفعل في عدد من اللهجات العربية.",
+        "en": "An interrogative form used to ask about a thing or action in several Arabic dialects."
+      },
+      "regions": [
+        "Yemen",
+        "Saudi Arabia"
+      ],
+      "registers": [
+        "colloquial"
+      ],
+      "status": "draft",
+      "usageNote": {
+        "ar": "يختلف نطاق الاستعمال والنطق بحسب المنطقة؛ يلزم توثيق محلي أدق قبل التعميم."
+      }
+    }
+  ],
+  "etymologies": [
+    {
+      "classification": "unknown",
+      "certainty": "E5",
+      "explanation": "لم يحسم أصل الصيغة في هذا المثال."
+    }
+  ],
+  "relations": [],
+  "editorial": {
+    "status": "draft",
+    "history": [
+      {
+        "status": "draft",
+        "at": "2026-12-24T00:00:00Z",
+        "actor": "acl-editorial",
+        "reason": "مثال هيكلي؛ النطاق الجغرافي افتراضي ويحتاج تحققاً ميدانياً."
+      }
+    ]
+  },
+  "metadata": {
+    "createdAt": "2026-12-24T00:00:00Z",
+    "updatedAt": "2026-12-24T00:00:00Z",
+    "language": "ar",
+    "revision": 1
+  }
+}

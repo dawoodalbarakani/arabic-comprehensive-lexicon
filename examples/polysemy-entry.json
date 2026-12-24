@@ -1,0 +1,87 @@
+{
+  "id": "ACL-LEX-000003",
+  "schemaVersion": "1.0",
+  "entryType": "word",
+  "lemma": {
+    "text": "عَيْن",
+    "normalizedSearchKey": "عين",
+    "language": "ar",
+    "script": "Arab",
+    "displayDiacritics": true
+  },
+  "partOfSpeech": [
+    "noun"
+  ],
+  "senses": [
+    {
+      "id": "ACL-SNS-000003",
+      "label": "عضو الإبصار",
+      "definition": {
+        "ar": "عضو في الجسم يُبصر به الإنسان وكثير من الحيوان.",
+        "en": "The organ of sight."
+      },
+      "domains": [
+        "anatomy"
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "ACL-SNS-000004",
+      "label": "نبع الماء",
+      "definition": {
+        "ar": "مورد ماء طبيعي ينبع من الأرض.",
+        "en": "A natural spring of water."
+      },
+      "domains": [
+        "geography"
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "ACL-SNS-000005",
+      "label": "الجاسوس",
+      "definition": {
+        "ar": "شخص يراقب جهة أو جماعة وينقل أخبارها إلى غيرها خفيةً.",
+        "en": "A spy who secretly observes and reports information."
+      },
+      "registers": [
+        "historical",
+        "literary"
+      ],
+      "status": "draft"
+    }
+  ],
+  "morphology": [
+    {
+      "analysisType": "root_pattern",
+      "root": "ع ي ن",
+      "pattern": "فَعْل",
+      "confidence": 0.95
+    }
+  ],
+  "etymologies": [
+    {
+      "classification": "inherited_arabic",
+      "certainty": "E2",
+      "sourceIds": []
+    }
+  ],
+  "relations": [],
+  "editorial": {
+    "status": "draft",
+    "history": [
+      {
+        "status": "draft",
+        "at": "2026-12-24T00:00:00Z",
+        "actor": "acl-editorial",
+        "reason": "مثال توضيحي على فصل المعاني؛ يحتاج كل معنى إلى شواهده."
+      }
+    ]
+  },
+  "metadata": {
+    "createdAt": "2026-12-24T00:00:00Z",
+    "updatedAt": "2026-12-24T00:00:00Z",
+    "language": "ar",
+    "revision": 1
+  }
+}

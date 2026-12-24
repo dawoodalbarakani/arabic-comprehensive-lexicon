@@ -1,0 +1,87 @@
+{
+  "id": "ACL-LEX-000001",
+  "schemaVersion": "1.0",
+  "entryType": "word",
+  "lemma": {
+    "text": "كِتاب",
+    "normalizedSearchKey": "كتاب",
+    "language": "ar",
+    "script": "Arab",
+    "displayDiacritics": true
+  },
+  "forms": [
+    {
+      "id": "ACL-FRM-000001",
+      "text": "كُتُب",
+      "formType": "inflected",
+      "features": {
+        "number": "plural",
+        "gender": "masculine"
+      }
+    }
+  ],
+  "partOfSpeech": [
+    "noun"
+  ],
+  "morphology": [
+    {
+      "analysisType": "root_pattern",
+      "root": "ك ت ب",
+      "pattern": "فِعال",
+      "confidence": 0.98
+    }
+  ],
+  "pronunciations": [
+    {
+      "system": "IPA",
+      "value": "/kiˈtaːb/",
+      "variety": "الفصحى المعاصرة"
+    }
+  ],
+  "senses": [
+    {
+      "id": "ACL-SNS-000001",
+      "definition": {
+        "ar": "مجموعة من الأوراق أو الصفحات المكتوبة أو المطبوعة والمثبتة بعضها إلى بعض في مجلد أو غلاف.",
+        "en": "A set of written or printed pages bound together."
+      },
+      "domains": [
+        "publishing",
+        "education"
+      ],
+      "status": "draft",
+      "examples": [
+        {
+          "text": "قرأ الطالب كتاباً في النحو.",
+          "exampleType": "editorial"
+        }
+      ]
+    }
+  ],
+  "etymologies": [
+    {
+      "classification": "inherited_arabic",
+      "certainty": "E1",
+      "explanation": "يرتبط بالجذر العربي ك ت ب.",
+      "sourceIds": []
+    }
+  ],
+  "relations": [],
+  "editorial": {
+    "status": "draft",
+    "history": [
+      {
+        "status": "draft",
+        "at": "2026-12-24T00:00:00Z",
+        "actor": "acl-editorial",
+        "reason": "نموذج توضيحي غير معتمد للنشر."
+      }
+    ]
+  },
+  "metadata": {
+    "createdAt": "2026-12-24T00:00:00Z",
+    "updatedAt": "2026-12-24T00:00:00Z",
+    "language": "ar",
+    "revision": 1
+  }
+}
