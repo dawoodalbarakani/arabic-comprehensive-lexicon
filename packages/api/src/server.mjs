@@ -260,7 +260,7 @@ async function handleAuthenticated(req, client, context, url, exchangeAdapter) {
     return { status: 200, body: result.rows[0] };
   }
 
-  const reviewMatch = /^\\/v1\\/entries\\/([^/]+)\\/reviews$/u.exec(url.pathname);
+  const reviewMatch = /^\/v1\/entries\/([^/]+)\/reviews$/u.exec(url.pathname);
   if (req.method === "POST" && reviewMatch) {
     const body = await readJson(req);
     const result = await recordEditorialReview(
