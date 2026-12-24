@@ -83,3 +83,5 @@
 
 - [سياسة الإصدار العام والترخيص](docs/21-PUBLIC-RELEASE-LICENSING-v1.0.md)
 - [قائمة جاهزية الإصدار](docs/RELEASE-READINESS-CHECKLIST.md)
+
+- [PostgreSQL exchange adapter](docs/23-POSTGRESQL-EXCHANGE-v1.0.md)
