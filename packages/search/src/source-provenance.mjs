@@ -1,4 +1,5 @@
 import { requirePermission } from "./authorization.mjs";
+import { isTrustedRequestContext } from "./identity/context.mjs";
 
 const RIGHTS = new Set(["public_domain", "open_license", "permission_granted", "restricted", "unknown"]);
 const SOURCE_TYPES = new Set(["book", "journal", "corpus", "website", "manuscript", "recording", "archive", "other"]);
@@ -101,7 +102,7 @@ export async function createAttestation(client, context, input) {
   if ([...originalText].length > MAX_EXCERPT_CODEPOINTS) {
     throw new RangeError(`attestation excerpts are limited to ${MAX_EXCERPT_CODEPOINTS} Unicode code points`);
   }
-  const locator = requiredText(input.locator, "locator", 500);
+  const locator = requiredText(input.locator, "locator", 500);\n  const quotationContext = input.quotationContext == null ? null : requiredText(input.quotationContext, "quotationContext", 1000);
   const source = await client.query(
     "SELECT id FROM acl.source WHERE id=$1 AND tenant_id=$2",
     [input.sourceId, context.tenantId],
@@ -119,7 +120,7 @@ export async function createAttestation(client, context, input) {
      RETURNING id, public_id, review_status, text_sha256`,
     [
       requiredText(input.publicId, "publicId", 160), input.sourceId, originalText, locator,
-      input.quotationContext ?? null, input.attestationType ?? "textual",
+      quotationContext, input.attestationType ?? "textual",
       input.dateFrom ?? null, input.dateTo ?? null, input.rightsNote ?? null,
       input.textSha256 ?? null,
     ],
@@ -144,6 +145,50 @@ export async function linkAttestationToSense(client, context, attestationId, sen
   if (result.rows.length !== 1) {
     const error = new Error("attestation or sense not found in current tenant");
     error.code = "ACL_PROVENANCE_LINK_DENIED";
+    throw error;
+  }
+  return result.rows[0];
+}
+
+export async function verifySource(client, context, sourceId, verificationStatus) {
+  assertContext(context);
+  await requirePermission(client, context, "source.manage");
+  if (!["metadata_verified", "rights_reviewed"].includes(verificationStatus)) {
+    throw new TypeError("verificationStatus must be metadata_verified or rights_reviewed");
+  }
+  const result = await client.query(
+    `UPDATE acl.source
+        SET verification_status=$1, verified_by=$2, verified_at=now()
+      WHERE id=$3 AND tenant_id=$4
+        AND ($1 <> 'rights_reviewed' OR rights_status <> 'unknown')
+      RETURNING id, verification_status, verified_by, verified_at`,
+    [verificationStatus, context.principalId, sourceId, context.tenantId],
+  );
+  if (result.rows.length !== 1) {
+    const error = new Error("source not found or rights status not reviewable");
+    error.code = "ACL_SOURCE_VERIFICATION_DENIED";
+    throw error;
+  }
+  return result.rows[0];
+}
+
+export async function reviewAttestation(client, context, attestationId, reviewStatus) {
+  assertContext(context);
+  await requirePermission(client, context, "source.manage");
+  if (!["verified", "disputed", "rejected"].includes(reviewStatus)) {
+    throw new TypeError("reviewStatus is invalid");
+  }
+  const result = await client.query(
+    `UPDATE acl.attestation a
+        SET review_status=$1, reviewed_by=$2, reviewed_at=now()
+       FROM acl.source s
+      WHERE a.source_id=s.id AND a.id=$3 AND s.tenant_id=$4
+      RETURNING a.id, a.review_status, a.reviewed_by, a.reviewed_at`,
+    [reviewStatus, context.principalId, attestationId, context.tenantId],
+  );
+  if (result.rows.length !== 1) {
+    const error = new Error("attestation not found");
+    error.code = "ACL_ATTESTATION_NOT_FOUND";
     throw error;
   }
   return result.rows[0];
