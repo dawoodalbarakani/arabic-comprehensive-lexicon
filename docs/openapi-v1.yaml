@@ -1,0 +1,229 @@
+openapi: 3.1.0
+info:
+  title: Arabic Comprehensive Lexicon API
+  version: 1.0.0
+  description: Tenant-scoped API. All authenticated routes require a verified bearer token and x-acl-tenant-id.
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: api.example.org
+security:
+  - bearerAuth: []
+paths:
+  /healthz:
+    get:
+      security: []
+      responses:
+        "200":
+          description: Service health
+  /v1/search:
+    get:
+      parameters:
+        - in: header
+          name: x-acl-tenant-id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200": { description: Tenant-scoped search results }
+        "401": { description: Authentication required }
+        "403": { description: Active tenant membership required }
+  /v1/entries/{publicId}:
+    get:
+      parameters:
+        - in: header
+          name: x-acl-tenant-id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: publicId
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Readable lexical entry }
+        "404": { description: Entry not found or not readable }
+  /v1/entries/{publicId}/transitions:
+    post:
+      parameters:
+        - in: header
+          name: x-acl-tenant-id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: publicId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toStatus]
+              properties:
+                toStatus: { type: string }
+                expectedVersion: { type: integer, minimum: 1 }
+                note: { type: string, maxLength: 5000 }
+      responses:
+        "200": { description: Editorial transition committed }
+        "403": { description: Permission denied }
+        "409": { description: Invalid transition or version conflict }
+  /v1/sources:
+    post:
+      responses:
+        "201": { description: Source created }
+        "403": { description: source.manage required }
+  /v1/attestations:
+    post:
+      responses:
+        "201": { description: Attestation created }
+        "403": { description: source.manage required }
+  /v1/editorial/queue:
+    get:
+      parameters:
+        - in: header
+          name: x-acl-tenant-id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string, enum: [under_review, under_arbitration, approved, revised], default: under_review }
+      responses:
+        "200": { description: Entries awaiting editorial review }
+        "403": { description: entry.review permission required }
+  /v1/sources/{sourceId}/rights:
+    patch:
+      parameters:
+        - in: path
+          name: sourceId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rightsStatus]
+              properties:
+                rightsStatus: { type: string, enum: [public_domain, open_license, permission_granted, restricted, unknown] }
+                licenseName: { type: string }
+                rightsNote: { type: string }
+      responses:
+        "200": { description: Rights metadata updated and audited }
+        "403": { description: source.manage required }
+  /v1/sources/{sourceId}/verify:
+    post:
+      parameters:
+        - in: path
+          name: sourceId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verificationStatus]
+              properties:
+                verificationStatus: { type: string, enum: [metadata_verified, rights_reviewed] }
+      responses:
+        "200": { description: Source verification state updated }
+  /v1/attestations/{attestationId}/review:
+    post:
+      parameters:
+        - in: path
+          name: attestationId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reviewStatus]
+              properties:
+                reviewStatus: { type: string, enum: [verified, disputed, rejected] }
+      responses:
+        "200": { description: Attestation review state updated }
+  /v1/attestations/{attestationId}/senses/{senseId}:
+    post:
+      parameters:
+        - in: path
+          name: attestationId
+          required: true
+          schema: { type: string }
+        - in: path
+          name: senseId
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                relevanceNote: { type: string }
+      responses:
+        "201": { description: Attestation linked to sense }
+
+  /v1/import:
+    post:
+      parameters:
+        - in: header
+          name: x-acl-tenant-id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: dryRun
+          schema: { type: boolean, default: false }
+      requestBody:
+        required: true
+        content:
+          application/x-ndjson:
+            schema: { type: string, description: One ACL-ENTRY v1.0 JSON object per line }
+      responses:
+        "200": { description: Import validation and persistence summary }
+        "400": { description: Invalid JSON or schema }
+        "403": { description: entry.create permission required }
+        "501": { description: Persistence adapter not configured }
+  /v1/export:
+    get:
+      parameters:
+        - in: header
+          name: x-acl-tenant-id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Rights-filtered ACL-ENTRY NDJSON export
+          headers:
+            x-acl-export-sha256:
+              schema: { type: string }
+            x-acl-export-record-count:
+              schema: { type: integer }
+          content:
+            application/x-ndjson:
+              schema: { type: string }
+        "403": { description: entry.read permission required }
+        "501": { description: Export adapter not configured }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
