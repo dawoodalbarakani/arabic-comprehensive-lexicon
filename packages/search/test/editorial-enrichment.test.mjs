@@ -39,7 +39,7 @@ test("persists root, morphology, pronunciation, etymology and controlled tags at
   senses:[{id:"ACL-SENSE-ENRICH",definition:{ar:"تعريف جديد"},domains:["education"]}],
  }});
  assert.equal(result.entry.version_no,2);
- for(const fragment of ["INSERT INTO acl.root","INSERT INTO acl.entry_root","INSERT INTO acl.morphology_analysis","INSERT INTO acl.pronunciation","INSERT INTO acl.etymology_hypothesis","INSERT INTO acl.entry_tag","INSERT INTO acl.sense_tag","UPDATE acl.entry_exchange_payload","INSERT INTO acl.editorial_event"])assert.ok(client.calls.some(c=>c.sql.includes(fragment)),fragment);
+ for(const fragment of ["SELECT id FROM acl.root","INSERT INTO acl.entry_root","INSERT INTO acl.morphology_analysis","INSERT INTO acl.pronunciation","INSERT INTO acl.etymology_hypothesis","INSERT INTO acl.entry_tag","INSERT INTO acl.sense_tag","UPDATE acl.entry_exchange_payload","INSERT INTO acl.editorial_event"])assert.ok(client.calls.some(c=>c.sql.includes(fragment)),fragment);
  assert.deepEqual(result.changedFields,["senses","roots","morphology","pronunciations","etymologies","tags","senseTags"]);
 });
 test("rejects invalid enrichment classifications and unsupported vocabulary",async()=>{
