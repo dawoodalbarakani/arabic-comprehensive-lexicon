@@ -42,14 +42,13 @@ export class AclApiClient {
       this.auth.getAccessToken(),
       this.auth.getTenantId(),
     ]);
+    const headers = new Headers(init.headers);
+    headers.set("authorization", `Bearer ${token}`);
+    headers.set("x-acl-tenant-id", tenantId);
+    if (init.body) headers.set("content-type", "application/json");
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...init,
-      headers: {
-        authorization: `Bearer ${token}`,
-        "x-acl-tenant-id": tenantId,
-        ...(init.body ? { "content-type": "application/json" } : {}),
-        ...init.headers,
-      },
+      headers,
     });
     const payload = await response.json();
     if (!response.ok) {
