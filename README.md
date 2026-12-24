@@ -72,3 +72,6 @@
 - [ترحيل provenance](db/postgresql/007_source_provenance.sql)
 
 - [تبادل البيانات ACL-ENTRY NDJSON](docs/17-IMPORT-EXPORT-v1.0.md)
+
+- [واجهة HTTP API](docs/18-API-v1.0.md)
+- [OpenAPI 3.1](docs/openapi-v1.yaml)
