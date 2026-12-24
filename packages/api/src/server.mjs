@@ -9,6 +9,7 @@ import { searchPostgres } from "../../search/src/postgres.mjs";
 import { requirePermission } from "../../search/src/authorization.mjs";
 import { exportAclEntries, importAclEntries } from "../../search/src/exchange.mjs";
 import { transitionEditorialStatus } from "../../search/src/editorial-workflow.mjs";
+import { recordEditorialReview } from "../../search/src/editorial-governance.mjs";
 import { updateEditorialEntry } from "../../search/src/editorial-write.mjs";
 import { createSource, createAttestation, linkAttestationToSense, updateSourceRights, verifySource, reviewAttestation } from "../../search/src/source-provenance.mjs";
 
@@ -116,7 +117,10 @@ function errorResponse(error) {
         error.code === "ACL_MEMBERSHIP_REQUIRED" ? 403 :
           error.code === "ACL_PERMISSION_DENIED" || error.code === "ACL_EXPORT_RIGHTS_DENIED" ? 403 :
             ["ACL_VERSION_CONFLICT","ACL_DUPLICATE_FORM_ID","ACL_DUPLICATE_SENSE_ID"].includes(error.code) ? 409 :
-            error.code === "ACL_ENTRY_NOT_FOUND" || error.code === "ACL_SOURCE_NOT_FOUND" ? 404 : 500);
+            error.code === "ACL_ENTRY_NOT_FOUND" || error.code === "ACL_SOURCE_NOT_FOUND" ? 404 :
+            ["ACL_REVIEW_NOT_PENDING","ACL_REVIEW_CYCLE_NOT_FOUND","ACL_REVIEW_DECISION_REQUIRED"].includes(error.code) ? 409 :
+            ["ACL_MAKER_CHECKER_VIOLATION","ACL_ARBITRATOR_INDEPENDENCE_REQUIRED"].includes(error.code) ? 403 :
+            error.code === "ACL_INVALID_REVIEW" ? 400 : 500);
   return {
     status,
     body: {
