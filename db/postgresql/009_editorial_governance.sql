@@ -8,7 +8,8 @@ CREATE TABLE acl.editorial_review_cycle (
   submitted_by text NOT NULL,
   submitted_version integer NOT NULL CHECK (submitted_version > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
-  closed_at timestamptz
+  closed_at timestamptz,
+  UNIQUE(id, entry_id)
 );
 
 CREATE UNIQUE INDEX editorial_review_one_open_cycle_idx
@@ -18,8 +19,9 @@ CREATE INDEX editorial_review_cycle_entry_time_idx
 
 CREATE TABLE acl.editorial_review_decision (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  cycle_id uuid NOT NULL REFERENCES acl.editorial_review_cycle(id) ON DELETE RESTRICT,
+  cycle_id uuid NOT NULL,
   entry_id uuid NOT NULL REFERENCES acl.lexical_entry(id) ON DELETE RESTRICT,
+  FOREIGN KEY (cycle_id, entry_id) REFERENCES acl.editorial_review_cycle(id, entry_id) ON DELETE RESTRICT,
   stage text NOT NULL CHECK (stage IN ('review','arbitration')),
   reviewer_id text NOT NULL,
   decision text NOT NULL CHECK (decision IN ('approve','request_changes','arbitrate','reject')),
@@ -99,6 +101,18 @@ CREATE TRIGGER editorial_publication_snapshot_immutable
 BEFORE UPDATE OR DELETE ON acl.editorial_publication_snapshot
 FOR EACH ROW EXECUTE FUNCTION acl.prevent_publication_snapshot_mutation();
 REVOKE UPDATE, DELETE ON acl.editorial_publication_snapshot FROM PUBLIC;
+CREATE OR REPLACE FUNCTION acl.prevent_editorial_review_decision_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+BEGIN
+  RAISE EXCEPTION 'acl.editorial_review_decision is append-only';
+END;
+$;
+CREATE TRIGGER editorial_review_decision_immutable
+BEFORE UPDATE OR DELETE ON acl.editorial_review_decision
+FOR EACH ROW EXECUTE FUNCTION acl.prevent_editorial_review_decision_mutation();
+
 REVOKE UPDATE, DELETE ON acl.editorial_review_decision FROM PUBLIC;
 
 INSERT INTO acl.schema_migration(version, description)
