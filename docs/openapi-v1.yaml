@@ -113,6 +113,7 @@ paths:
                           confidence: { type: number, minimum: 0, maximum: 1 }
                           certainty: { type: string, enum: [E1, E2, E3, E4, E5] }
                           editorialNote: { type: string, maxLength: 2000 }
+                          sourceIds: { type: array, items: { type: string } }
                     morphology:
                       type: array
                       maxItems: 100
