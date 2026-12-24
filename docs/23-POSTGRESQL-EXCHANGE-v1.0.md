@@ -31,6 +31,7 @@
 - لا يسمح `canExport` بتصدير مراجع مصدر غير موجودة أو لم تُراجع حقوقها.
 - يجب أن تكون حالة الحقوق واحدة من `public_domain` أو `open_license` أو `permission_granted`، وأن تكون `verification_status=rights_reviewed`.
 - يجب أن تكون الشواهد المرتبطة `review_status=verified`، ومصدرها مستوفياً شروط الحقوق نفسها.
+- يطبق استعلام التصدير كذلك شرط الرؤية العامة المنشورة أو `read` grant للمستخدم أو صلاحية tenant `entry.read` قبل إخراج أي سجل؛ صلاحية API العامة وحدها لا تتجاوز هذا الشرط.
 - يصدر NDJSON مع SHA-256 وعدد السجلات. حد HTTP الحالي 50 MiB والتصدير buffered؛ الصادرات الأكبر تحتاج إلى jobs/streaming endpoint لاحقاً.
 
 ## 5. حدود يجب عدم إخفائها
