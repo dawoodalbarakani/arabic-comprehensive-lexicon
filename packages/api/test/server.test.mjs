@@ -12,6 +12,7 @@ function poolWithMembership(found=true){
    query:async(sql,values)=>{
     calls.push({sql,values});
     if(sql==="BEGIN"||sql==="COMMIT"||sql==="ROLLBACK") return {rows:[]};
+    if(sql.includes("SELECT DISTINCT rp.permission_code")) return {rows:[{permission_code:"entry.create"},{permission_code:"entry.read"}]};
     if(sql.includes("FROM acl.tenant t")) return {rows:found?[{
       tenant_id:values[0],tenant_key:"tenant-a",principal_id:values[1],
     }]:[]};
