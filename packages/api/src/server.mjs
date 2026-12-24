@@ -8,6 +8,9 @@ import { resolveTrustedRequestContext } from "../../search/src/identity/context.
 import { searchPostgres } from "../../search/src/postgres.mjs";
 import { requirePermission } from "../../search/src/authorization.mjs";
 import { exportAclEntries, importAclEntries } from "../../search/src/exchange.mjs";
+import { createOidcVerifier } from "./oidc.mjs";
+
+
 import { transitionEditorialStatus } from "../../search/src/editorial-workflow.mjs";
 import { recordEditorialReview } from "../../search/src/editorial-governance.mjs";
 import { updateEditorialEntry } from "../../search/src/editorial-write.mjs";
@@ -67,7 +70,9 @@ async function* readNdjsonLines(req, maxTotalBytes = 50 * 1024 * 1024) {
   }
   let buffer = "";
   let total = 0;
+
   const decoder = new StringDecoder("utf8");
+
   for await (const chunk of req) {
     total += chunk.length;
     if (total > maxTotalBytes) {
@@ -76,7 +81,9 @@ async function* readNdjsonLines(req, maxTotalBytes = 50 * 1024 * 1024) {
       error.code = "ACL_BODY_TOO_LARGE";
       throw error;
     }
+
     buffer += decoder.write(chunk);
+
     let newline;
     while ((newline = buffer.indexOf("\n")) >= 0) {
       const line = buffer.slice(0, newline).replace(/\r$/u, "");
@@ -90,6 +97,7 @@ async function* readNdjsonLines(req, maxTotalBytes = 50 * 1024 * 1024) {
       yield line;
     }
   }
+
   buffer += decoder.end();
   if (Buffer.byteLength(buffer, "utf8") > 1_000_000) {
     const error = new Error("NDJSON record too large");
@@ -97,6 +105,7 @@ async function* readNdjsonLines(req, maxTotalBytes = 50 * 1024 * 1024) {
     error.code = "ACL_RECORD_TOO_LARGE";
     throw error;
   }
+
   if (buffer.length > 0) yield buffer;
 }
 
@@ -109,6 +118,7 @@ function bearerToken(req) {
 
 function errorResponse(error) {
   const status = error.statusCode ??
+
     (error.code === "23505" || error.code === "ACL_DUPLICATE_ENTRY_ID" ? 409 :
       ["ACL_IMPORT_SOURCE_REFERENCE_NOT_FOUND", "ACL_IMPORT_ATTESTATION_REFERENCE_NOT_FOUND",
        "ACL_IMPORT_RELATION_TARGET_NOT_FOUND", "ACL_IMPORT_FORM_REFERENCE_NOT_FOUND"].includes(error.code) ? 422 :
@@ -121,6 +131,7 @@ function errorResponse(error) {
             ["ACL_REVIEW_NOT_PENDING","ACL_REVIEW_CYCLE_NOT_FOUND","ACL_REVIEW_DECISION_REQUIRED"].includes(error.code) ? 409 :
             ["ACL_MAKER_CHECKER_VIOLATION","ACL_ARBITRATOR_INDEPENDENCE_REQUIRED"].includes(error.code) ? 403 :
             error.code === "ACL_INVALID_REVIEW" ? 400 : 500);
+
   return {
     status,
     body: {
@@ -328,7 +339,9 @@ async function handleAuthenticated(req, client, context, url, exchangeAdapter) {
  * Create an HTTP server. The caller owns listening, TLS termination, shutdown,
  * rate limiting and production DB pool configuration.
  */
+
 export function createAclHttpServer({ pool, verifyToken, oidc, issuer, audience, now, exchangeAdapter = createPostgresExchangeAdapter() }) {
+
   if (!pool || typeof pool.connect !== "function") throw new TypeError("a PostgreSQL Pool is required");
   if (!issuer || !audience) throw new TypeError("issuer and audience are required");
   const tokenVerifier = typeof verifyToken === "function"

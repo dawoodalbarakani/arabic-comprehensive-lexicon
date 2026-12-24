@@ -50,12 +50,12 @@
 
 The API wires the PostgreSQL exchange adapter by default. Pass `exchangeAdapter: null` to disable it explicitly. The adapter stores a tenant-scoped ACL-ENTRY payload snapshot, projects supported fields into relational tables, resets imported entries to `candidate` and senses to `draft`, and uses a rollback savepoint for full dry-run validation. Export is blocked unless all referenced sources have rights-reviewed export-eligible rights and all referenced attestations are verified. Import is limited to 50 MiB total and 1 MiB per record. Export is buffered with a 50 MiB response limit; larger exports require a future job-based streaming service.
 
-
 ## تحرير المحتوى
 
 يوفر `PATCH /v1/entries/{publicId}` تحديثاً تفاؤلياً للفظة والصيغ والمعاني والتعريفات. يجب إرسال `expectedVersion` مع `patch`، وتُحدّث الإسقاطات العلائقية ولقطة `entry_exchange_payload` وبصمتها وسجل التحرير ضمن معاملة واحدة. راجع [ACL-EDITORIAL-WRITE v1.0](24-EDITORIAL-WRITE-v1.0.md). لا يقبل المسار تغيير حالات التحرير أو النشر.
 
-
 ## توسيع التحرير اللغوي
 
 يدعم PATCH أيضاً `roots`, `morphology`, `pronunciations`, `etymologies`, `relations`, `tags`، ووسوم المعاني `domains/registers/periods/regions`. راجع [ACL-EDITORIAL-ENRICHMENT v1.0](25-EDITORIAL-ENRICHMENT-v1.0.md) لعقد الاستبدال والتحقق من المراجع.
+
+Import is limited to 50 MiB total and 1 MiB per record. Export is buffered with a 50 MiB response limit; use a job-based export service for larger corpora.
