@@ -77,7 +77,7 @@ export async function resolveTrustedRequestContext({
     issuer: claims.iss,
     subject: claims.sub,
     scopes: Object.freeze(Array.isArray(claims.scope) ? [...claims.scope] :
-      (typeof claims.scope === "string" ? claims.scope.split(/\\s+/u).filter(Boolean) : [])),
+      (typeof claims.scope === "string" ? claims.scope.trim().split(" ").filter(Boolean) : [])),
     authenticatedAt: now(),
   });
 }
