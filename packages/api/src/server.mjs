@@ -295,8 +295,13 @@ async function handleAuthenticated(req, client, context, url, exchangeAdapter) {
  */
 export function createAclHttpServer({ pool, verifyToken, oidc, issuer, audience, now, exchangeAdapter }) {
   if (!pool || typeof pool.connect !== "function") throw new TypeError("a PostgreSQL Pool is required");
-  if (typeof verifyToken !== "function") throw new TypeError("cryptographic verifyToken is required");
   if (!issuer || !audience) throw new TypeError("issuer and audience are required");
+  const tokenVerifier = typeof verifyToken === "function"
+    ? verifyToken
+    : oidc ? createOidcVerifier({ ...oidc, issuer, audience }) : null;
+  if (typeof tokenVerifier !== "function") {
+    throw new TypeError("provide a cryptographic verifyToken or OIDC JWKS configuration");
+  }
 
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://acl.local");
