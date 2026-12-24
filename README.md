@@ -26,7 +26,9 @@
 12. [أمن البحث](docs/10-SEARCH-SECURITY-v1.0.md)
 13. [نموذج الهوية والمستأجرين والأدوار](docs/11-IDENTITY-TENANCY-v1.0.md)
 14. [عقد موفر الهوية وسياق الطلب](docs/12-IDENTITY-PROVIDER-v1.0.md)
-15. [ترحيل الهوية والمستأجرين](db/postgresql/004_identity_tenancy.sql)
+15. [سياسات PostgreSQL RLS](docs/13-POSTGRESQL-RLS-v1.0.md)
+16. [ترحيل الهوية والمستأجرين](db/postgresql/004_identity_tenancy.sql)
+17. [ترحيل RLS](db/postgresql/005_rls.sql)
 14. [ترحيل الهوية والمستأجرين](db/postgresql/004_identity_tenancy.sql)
 
 ## مبادئ غير قابلة للتفاوض
