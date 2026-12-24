@@ -104,11 +104,11 @@ REVOKE UPDATE, DELETE ON acl.editorial_publication_snapshot FROM PUBLIC;
 CREATE OR REPLACE FUNCTION acl.prevent_editorial_review_decision_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $acl$
 BEGIN
   RAISE EXCEPTION 'acl.editorial_review_decision is append-only';
 END;
-$;
+$acl$;
 CREATE TRIGGER editorial_review_decision_immutable
 BEFORE UPDATE OR DELETE ON acl.editorial_review_decision
 FOR EACH ROW EXECUTE FUNCTION acl.prevent_editorial_review_decision_mutation();
