@@ -15,6 +15,12 @@ test("PostgreSQL search integration: indexes, ranking, filters and draft isolati
     const schema = await readFile(new URL("../../../db/postgresql/001_initial_schema.sql", import.meta.url), "utf8");
     await client.query(schema);
     await client.query(await readFile(new URL("../../../db/postgresql/002_search_indexes.sql", import.meta.url), "utf8"));
+    const indexes = await client.query(
+      "SELECT to_regclass('acl.lexical_entry_published_language_type_idx') AS published_idx, to_regclass('acl.lemma_search_key_entry_idx') AS lemma_idx, to_regclass('acl.lexical_form_search_key_entry_idx') AS form_idx",
+    );
+    assert.ok(indexes.rows[0].published_idx);
+    assert.ok(indexes.rows[0].lemma_idx);
+    assert.ok(indexes.rows[0].form_idx);
 
     await client.query("BEGIN");
     const published = await client.query(
