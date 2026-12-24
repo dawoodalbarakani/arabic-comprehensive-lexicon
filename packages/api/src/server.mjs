@@ -97,9 +97,10 @@ function bearerToken(req) {
 function errorResponse(error) {
   const status = error.statusCode ??
     (error instanceof TypeError || ["ACL_INVALID_JSON", "ACL_SCHEMA_VALIDATION_FAILED", "ACL_DUPLICATE_ENTRY_ID"].includes(error.code) ? 400 :
-      error.code === "ACL_MEMBERSHIP_REQUIRED" ? 403 :
-        error.code === "ACL_PERMISSION_DENIED" || error.code === "ACL_EXPORT_RIGHTS_DENIED" ? 403 :
-          error.code === "ACL_ENTRY_NOT_FOUND" || error.code === "ACL_SOURCE_NOT_FOUND" ? 404 : 500);
+      ["ACL_RECORD_TOO_LARGE", "ACL_EXPORT_TOO_LARGE"].includes(error.code) ? 413 :
+        error.code === "ACL_MEMBERSHIP_REQUIRED" ? 403 :
+          error.code === "ACL_PERMISSION_DENIED" || error.code === "ACL_EXPORT_RIGHTS_DENIED" ? 403 :
+            error.code === "ACL_ENTRY_NOT_FOUND" || error.code === "ACL_SOURCE_NOT_FOUND" ? 404 : 500);
   return {
     status,
     body: {
