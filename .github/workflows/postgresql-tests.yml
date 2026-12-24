@@ -1,0 +1,35 @@
+name: PostgreSQL tests
+
+on:
+  push:
+    branches: [main, "acl-data-test-v1"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: acl_test
+          POSTGRES_USER: acl
+          POSTGRES_PASSWORD: acl_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U acl -d acl_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply schema and run smoke tests
+        env:
+          ACL_DATABASE_URL: postgresql://acl:acl_test_only@localhost:5432/acl_test
+        run: sh tests/postgresql/run.sh
