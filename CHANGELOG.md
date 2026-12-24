@@ -1,5 +1,9 @@
 # سجل التغييرات
 
+## Unreleased
+- Add bilingual editorial review queue and human decision panel backed by the governance API.
+- Route review and arbitration decisions through the maker-checker endpoint; remove privileged decisions from generic status transitions.
+
 ## [1.0.0-draft] — 2026-12-24
 - إنشاء المستودع العام للمشروع.
 - إضافة الوثيقة التأسيسية ACL-FOUNDATION-001.
