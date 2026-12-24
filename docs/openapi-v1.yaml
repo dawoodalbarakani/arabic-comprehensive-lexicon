@@ -95,6 +95,90 @@ paths:
                             type: object
                             minProperties: 1
                             additionalProperties: { type: string, minLength: 1, maxLength: 10000 }
+                          domains: { type: array, items: { type: string } }
+                          registers: { type: array, items: { type: string } }
+                          periods: { type: array, items: { type: string } }
+                          regions: { type: array, items: { type: string } }
+                    roots:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: object
+                        required: [text]
+                        properties:
+                          text: { type: string, minLength: 1, maxLength: 256 }
+                          rootType: { type: string, enum: [consonantal, quadriliteral, extended, other] }
+                          relationType: { type: string, enum: [root_of, derived_from, related_to, uncertain] }
+                          languageCode: { type: string, maxLength: 16 }
+                          confidence: { type: number, minimum: 0, maximum: 1 }
+                          certainty: { type: string, enum: [E1, E2, E3, E4, E5] }
+                          editorialNote: { type: string, maxLength: 2000 }
+                    morphology:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: object
+                        required: [analysisType]
+                        properties:
+                          analysisType: { type: string, enum: [root_pattern, inflection, derivation, segmentation, other] }
+                          root: { type: string, maxLength: 256 }
+                          pattern: { type: string, maxLength: 256 }
+                          features: { type: object }
+                          clitics: { type: array, items: { type: string } }
+                          confidence: { type: number, minimum: 0, maximum: 1 }
+                          sourceIds: { type: array, items: { type: string } }
+                    pronunciations:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: object
+                        required: [system, value]
+                        properties:
+                          system: { type: string, enum: [IPA, phonetic_arabic, transliteration, audio_reference] }
+                          value: { type: string, minLength: 1, maxLength: 1000 }
+                          variety: { type: string, maxLength: 128 }
+                          region: { type: string, maxLength: 128 }
+                          formId: { type: string, maxLength: 128 }
+                          confidence: { type: number, minimum: 0, maximum: 1 }
+                          sourceIds: { type: array, items: { type: string } }
+                    etymologies:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: object
+                        required: [classification, certainty]
+                        properties:
+                          classification: { type: string, enum: [inherited_arabic, arabic_derivation, arabized, loanword, coined, modern_formation, unknown, disputed] }
+                          certainty: { type: string, enum: [E1, E2, E3, E4, E5] }
+                          explanation: { type: string, maxLength: 4000 }
+                          sourceLanguage: { type: string, maxLength: 4000 }
+                          sourceForm: { type: string, maxLength: 4000 }
+                          sourceIds: { type: array, items: { type: string } }
+                          competingHypotheses: { type: array, items: { type: string } }
+                          isPreferred: { type: boolean }
+                    relations:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: object
+                        required: [type, targetType, targetId]
+                        properties:
+                          type: { type: string, enum: [synonym, near_synonym, antonym, hypernym, hyponym, meronym, holonym, derived_from, derives, inflection_of, variant_of, loan_relation, see_also, collocation] }
+                          targetType: { type: string, enum: [entry, sense] }
+                          targetId: { type: string, maxLength: 128 }
+                          direction: { type: string, enum: [outgoing, incoming, symmetric] }
+                          note: { type: string, maxLength: 2000 }
+                          confidence: { type: number, minimum: 0, maximum: 1 }
+                          sourceIds: { type: array, items: { type: string } }
+                    tags:
+                      type: array
+                      maxItems: 100
+                      items:
+                        type: object
+                        required: [vocabulary, code]
+                        properties:
+                          vocabulary: { type: string, enum: [domain, register, period, region, variety, usage, grammar] }
+                          code: { type: string, maxLength: 128 }
       responses:
         "200": { description: Content updated; new entry version and audit event returned }
         "400": { description: Invalid patch }
