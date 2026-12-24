@@ -75,3 +75,5 @@
 
 - [واجهة HTTP API](docs/18-API-v1.0.md)
 - [OpenAPI 3.1](docs/openapi-v1.yaml)
+
+- [موفر الهوية OIDC/JWKS](docs/22-OIDC-JWKS-v1.1.md)
