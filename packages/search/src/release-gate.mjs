@@ -41,9 +41,14 @@ export function evaluatePublicReleaseReadiness(manifest) {
   if (!manifest.qualityReport || manifest.qualityReport.gate !== "pass") {
     blockers.push(blocker("QUALITY_GATE_FAILED", "a passing corpus quality report is required"));
   }
-  const rights = manifest.sourceRightsSummary ?? {};
-  if ((rights.unknown ?? 0) > 0 || (rights.restricted ?? 0) > 0) {
+  const rights = manifest.sourceRightsSummary;
+  if (!rights || !Number.isInteger(rights.unknown) || !Number.isInteger(rights.restricted)) {
+    blockers.push(blocker("SOURCE_RIGHTS_SUMMARY_REQUIRED", "source rights summary with unknown and restricted counts is required"));
+  } else if (rights.unknown > 0 || rights.restricted > 0) {
     blockers.push(blocker("SOURCE_RIGHTS_UNRESOLVED", "unknown or restricted sources must be excluded or resolved"));
+  }
+  if (!manifest.qualityReportSha256 || !/^[0-9a-f]{64}$/u.test(manifest.qualityReportSha256)) {
+    blockers.push(blocker("QUALITY_REPORT_REQUIRED", "quality report checksum is required"));
   }
   if (!validApproval(manifest.legalReview)) {
     blockers.push(blocker("LEGAL_REVIEW_REQUIRED", "documented legal review approval is required"));
